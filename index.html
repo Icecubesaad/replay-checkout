@@ -303,6 +303,32 @@
   .cut-btn.confirm:hover { background: #8C251F; color: #FFFFFF; }
   .detail-empty { margin: 0; color: var(--muted); font-size: 13px; }
 
+  /* Share and shared-link preview bar. Sits above the workbench, never over it. */
+  .share-bar {
+    display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap;
+    background: var(--violet-tint); border: 1px solid #C9BCEE; border-left: 4px solid var(--violet);
+    border-radius: 3px; padding: 9px 12px;
+  }
+  .share-bar[hidden] { display: none; }
+  .share-bar[data-tone="warn"] { background: #FCF4E3; border-color: #DFC68A; border-left-color: #8E6208; }
+  .share-lead { flex: 1 1 230px; min-width: 0; }
+  .share-title { margin: 0; font-size: 13px; font-weight: 700; }
+  .share-note { margin: 2px 0 0; font-size: 12.5px; color: #4A4E62; line-height: 1.4; }
+  .share-link {
+    flex: 2 1 240px; min-width: 0; min-height: 34px; padding: 5px 8px;
+    border: 1px solid #B3AFD0; border-radius: 2px; background: var(--paper);
+    font-family: var(--mono); font-size: 12px; color: var(--graphite);
+  }
+  .share-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+  .share-btn {
+    min-height: 34px; padding: 6px 11px; border-radius: 3px; border: 1px solid #AEB3C3;
+    background: var(--paper); font-size: 12.5px; font-weight: 650; cursor: pointer; white-space: nowrap;
+  }
+  .share-btn:hover:not(:disabled) { border-color: var(--violet); color: var(--violet); }
+  .share-btn.primary { background: var(--violet); border-color: var(--violet); color: #FFFFFF; }
+  .share-btn.primary:hover:not(:disabled) { background: #452FB0; border-color: #452FB0; color: #FFFFFF; }
+  .share-btn:disabled { color: #9A9EAC; cursor: not-allowed; opacity: .7; }
+
   @media (max-width: 1120px) {
     .brand-sub { display: none; }
     .project { padding-left: 14px; }
@@ -356,6 +382,11 @@
     .detail-copy { flex-basis: 100%; }
     .cut-btn { margin-left: auto; }
     .alert { padding: 10px 14px; }
+    .share-bar { padding: 9px 10px; gap: 8px 10px; }
+    .share-note { font-size: 12px; }
+    .share-actions { flex: 1 0 100%; }
+    .share-actions .share-btn { flex: 1 1 0; min-height: 40px; }
+    .share-actions .share-btn.primary { flex: 2 1 0; }
   }
   @media (max-width: 380px) {
     .pane { height: 628px; }
@@ -384,6 +415,7 @@
   <div class="rail-actions" aria-label="Recording and exports">
     <button class="rail-btn" type="button" id="sampleBtn">Try a pricing bug</button>
     <button class="rail-btn" id="importBtn" type="button" title="Import a validated Replay recording (.json)">Import</button>
+    <button class="rail-btn" id="shareBtn" type="button" disabled title="Put a sanitized copy of this recording in a link">Share</button>
     <button class="rail-btn" id="exportSpecBtn" type="button" disabled title="Export a runnable Playwright spec">Export test</button>
     <button class="rail-btn primary" id="exportReportBtn" type="button" disabled title="Export a Markdown issue report">Export report</button>
   </div>
@@ -414,6 +446,18 @@
 </section>
 
 <main class="workbench" id="main">
+  <section class="share-bar" id="shareBar" aria-label="Share recording" hidden>
+    <div class="share-lead">
+      <p class="share-title" id="shareTitle">Share this recording</p>
+      <p class="share-note" id="shareNote" aria-live="polite"></p>
+    </div>
+    <input class="share-link" id="shareLink" type="text" readonly aria-label="Shareable Replay link" hidden>
+    <div class="share-actions">
+      <button class="share-btn primary" id="sharePrimaryBtn" type="button">Copy link</button>
+      <button class="share-btn" id="shareSecondBtn" type="button" hidden>Download .json</button>
+      <button class="share-btn" id="shareCloseBtn" type="button">Close</button>
+    </div>
+  </section>
   <div class="brief">
     <p class="invariant"><strong>Invariant</strong> &nbsp;total = subtotal − 10% of current subtotal</p>
     <p class="finding" id="findingText">Record the left checkout or try a pricing bug.</p>
@@ -1512,7 +1556,7 @@ const sampleBtn = document.getElementById('sampleBtn');
       empty.className = 'empty-strip';
       empty.textContent = app.mode === 'recording'
         ? 'Recording. The first checkout action will appear here.'
-        : 'No actions yet. The strip fills as you use the recorded checkout.';
+        : 'No actions yet. Choose Try a pricing bug, or start recording and use the left checkout.';
       el.eventStrip.appendChild(empty);
       return;
     }
@@ -1716,6 +1760,9 @@ const sampleBtn = document.getElementById('sampleBtn');
     reduceBtn.hidden = !idle || !failure || !!failure.error || !failure.fixedHolds || failure.buggyHolds || !ready;
     stripHint.innerHTML=normalHint;
     el.undoBtn.disabled = !idle || app.undoStack.length === 0;
+    shareBtn.hidden = !idle || count === 0;
+    shareBtn.disabled = !idle || count === 0;
+    if (app.pendingShare) renderSharedPreview();
   }
 
   function renderFramesChrome() {
@@ -1796,6 +1843,207 @@ const sampleBtn = document.getElementById('sampleBtn');
     }
   }
 
+  /* ---------- Share: a sanitized recording in the URL fragment ---------- */
+
+  const shareBtn = document.getElementById('shareBtn');
+  const shareBar = document.getElementById('shareBar');
+  const shareTitle = document.getElementById('shareTitle');
+  const shareNote = document.getElementById('shareNote');
+  const shareLink = document.getElementById('shareLink');
+  const sharePrimaryBtn = document.getElementById('sharePrimaryBtn');
+  const shareSecondBtn = document.getElementById('shareSecondBtn');
+  const shareCloseBtn = document.getElementById('shareCloseBtn');
+  const SHARE_TOKEN_MAX = 6000;
+  app.pendingShare = null;
+  app.shareArmed = false;
+
+  /* Only the validated schema leaves the page: ids, types, product ids, SAVE10. */
+  function buildRecordingFile() {
+    if (app.recording.length === 0) return null;
+    return {
+      schema: 'cutline.recording/v1',
+      fixture: 'cutline-demo-store',
+      createdAt: new Date().toISOString().slice(0, 10),
+      actions: app.recording.map(function (entry, i) {
+        const action = { id: newId(i), type: entry.action.type };
+        if (entry.action.productId) action.productId = entry.action.productId;
+        if (action.type === 'applyVoucher') action.code = 'SAVE10';
+        return action;
+      })
+    };
+  }
+
+  function encodeShareToken(file) {
+    try {
+      const bytes = new TextEncoder().encode(JSON.stringify(file));
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+      const token = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      return token.length > SHARE_TOKEN_MAX ? '' : token;
+    } catch (error) { return ''; }
+  }
+
+  function decodeShareToken(token) {
+    if (typeof token !== 'string' || !/^[A-Za-z0-9_-]+$/.test(token)) return null;
+    const padded = token.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (token.length % 4)) % 4);
+    try {
+      const binary = atob(padded);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch (error) { return null; }
+  }
+
+  function clearSharedHash() {
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (ignored) { /* file contexts may refuse; the bar is still closed. */ }
+  }
+
+  function closeShareBar() {
+    shareBar.hidden = true;
+    shareBar.removeAttribute('data-tone');
+    app.pendingShare = null;
+    app.shareArmed = false;
+    clearSharedHash();
+  }
+
+  function copyShareLink(link) {
+    const done = function (ok) {
+      shareNote.textContent = ok
+        ? 'Copied. A teammate opens it here on this site and sees the steps before anything replays.'
+        : 'Copy is blocked in this browser. The link is selected; press Ctrl+C or Cmd+C.';
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(function () { done(true); }, function () { shareLink.select(); done(false); });
+    } else {
+      shareLink.select();
+      done(false);
+    }
+  }
+
+  function openShareLink() {
+    if (app.mode !== 'idle') return;
+    const file = buildRecordingFile();
+    if (!file) return;
+    const token = encodeShareToken(file);
+    if (!token) {
+      setAlert('Share link not created: ' + app.recording.length + ' steps do not fit in ' + SHARE_TOKEN_MAX + ' characters. Download the .json instead, or trim the recording first.');
+      return;
+    }
+    const link = location.href.split('#')[0] + '#r=' + token;
+    setAlert('');
+    shareBar.hidden = false;
+    shareBar.removeAttribute('data-tone');
+    shareTitle.textContent = 'Link ready for ' + app.recording.length + (app.recording.length === 1 ? ' step' : ' steps');
+    shareNote.textContent = 'The recording travels in the link itself: action types, product IDs and voucher SAVE10 only. It reopens on this site without an account.';
+    shareLink.hidden = false;
+    shareLink.value = link;
+    sharePrimaryBtn.textContent = 'Copy link';
+    sharePrimaryBtn.disabled = false;
+    sharePrimaryBtn.onclick = function () { copyShareLink(link); };
+    shareSecondBtn.hidden = false;
+    shareSecondBtn.textContent = 'Download .json';
+    shareSecondBtn.onclick = function () { download('cutline-recording.json', JSON.stringify(file, null, 2) + String.fromCharCode(10), 'application/json'); };
+    shareCloseBtn.textContent = 'Close';
+    shareCloseBtn.onclick = closeShareBar;
+    shareLink.focus();
+    shareLink.select();
+  }
+
+  /* A shared link is decoded, checked against the same schema as Import, and only previewed. */
+  function readSharedFragment() {
+    const raw = (location.hash || '').replace(/^#/, '');
+    if (!raw) return null;
+    if (raw.length > SHARE_TOKEN_MAX + 20) {
+      setAlert('Shared link rejected: the recording token is too large. Ask for a shorter recording.');
+      return null;
+    }
+    const match = /^(?:r|recording)=(.+)$/.exec(raw);
+    if (!match) return null;
+    const text = decodeShareToken(match[1]);
+    if (text === null) {
+      setAlert('Shared link rejected: the token is not a readable Replay recording. Check the link was not cut off in chat, then open it again.');
+      return null;
+    }
+    let parsed;
+    try { parsed = JSON.parse(text); } catch (error) {
+      setAlert('Shared link rejected: the decoded recording is not valid JSON.');
+      return null;
+    }
+    const check = validateRecording(parsed);
+    if (!check.ok) {
+      setAlert('Shared link rejected. ' + check.errors.slice(0, 2).join(' '));
+      return null;
+    }
+    return check;
+  }
+
+  function openSharedPreview(check) {
+    app.pendingShare = { actions: check.actions };
+    app.shareArmed = false;
+    renderSharedPreview();
+  }
+
+  function renderSharedPreview() {
+    const share = app.pendingShare;
+    if (!share) return;
+    const targets = share.actions.map(shortAction).join(' → ');
+    const mine = app.recording.length;
+    const busy = app.mode !== 'idle';
+    shareBar.hidden = false;
+    shareLink.hidden = true;
+    shareSecondBtn.hidden = true;
+    shareCloseBtn.textContent = 'Dismiss';
+    shareCloseBtn.onclick = closeShareBar;
+    shareTitle.textContent = 'Shared recording · ' + share.actions.length + (share.actions.length === 1 ? ' step' : ' steps');
+    if (app.shareArmed) {
+      shareBar.setAttribute('data-tone', 'warn');
+      shareNote.textContent = 'Confirm: the shared steps replace your ' + mine + '-step recording. Undo cut brings yours back once. The recording replays on v1.4.2 and v1.4.3 now.';
+      sharePrimaryBtn.textContent = 'Replace mine and replay';
+      sharePrimaryBtn.onclick = function () { applySharedRecording(); };
+    } else {
+      shareBar.removeAttribute('data-tone');
+      shareNote.textContent = targets + (mine > 0
+        ? '. Replaying replaces your current ' + mine + '-step recording; you will be asked before that happens.'
+        : '. Nothing replays until you choose to run it.');
+      sharePrimaryBtn.textContent = 'Replay on both builds';
+      sharePrimaryBtn.onclick = function () {
+        if (app.mode !== 'idle') return;
+        if (app.recording.length > 0) {
+          app.shareArmed = true;
+          renderSharedPreview();
+          sharePrimaryBtn.focus();
+          return;
+        }
+        applySharedRecording();
+      };
+    }
+    sharePrimaryBtn.disabled = busy;
+  }
+
+  async function applySharedRecording() {
+    const share = app.pendingShare;
+    if (!share || app.mode !== 'idle') return;
+    if (app.recording.length > 0) {
+      app.undoStack.push({ recording: clone(app.recording), results: clone(app.results), selected: app.selected, divergence: app.divergence });
+      if (app.undoStack.length > 8) app.undoStack.shift();
+    }
+    app.recording = asEntries(share.actions.map(function (action) { return clone(action); }));
+    app.results = [];
+    app.divergence = -1;
+    app.selected = 0;
+    app.pendingCut = -1;
+    app.fault = '';
+    app.pendingShare = null;
+    app.shareArmed = false;
+    shareBar.hidden = true;
+    shareBar.removeAttribute('data-tone');
+    clearSharedHash();
+    setAlert('');
+    renderAll(false);
+    await runReplay(true);
+    saveState();
+  }
+
   /* ---------- Wiring ---------- */
 
   async function boot() {
@@ -1804,6 +2052,8 @@ const sampleBtn = document.getElementById('sampleBtn');
     el.frameFixed.srcdoc = makeStorefrontDoc('fixed');
     loadState();
     renderAll(false);
+    const incoming = readSharedFragment();
+    if (incoming) openSharedPreview(incoming);
     try {
       await waitForFrames();
       if (app.mode === 'idle' && app.results.length === app.recording.length && app.recording.length > 0) {
@@ -1822,6 +2072,7 @@ const sampleBtn = document.getElementById('sampleBtn');
   el.nextBtn.addEventListener('click', function () { selectEvent(app.selected + 1, true); });
   el.endBtn.addEventListener('click', function () { selectEvent(app.recording.length - 1, true); });
   el.undoBtn.addEventListener('click', undoCut);
+  shareBtn.addEventListener('click', openShareLink);
 
   el.showBuggyBtn.addEventListener('click', function () { app.mobileView = 'buggy'; renderFramesChrome(); });
   el.showFixedBtn.addEventListener('click', function () { app.mobileView = 'fixed'; renderFramesChrome(); });
