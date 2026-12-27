@@ -216,6 +216,10 @@
     padding: 10px 20px 12px; display: flex; flex-direction: column; gap: 8px;
     flex: 0 0 auto;
   }
+  #sampleBtn:not([hidden]) {background:white;color:var(--graphite);font-weight:600}
+  #reduceBtn:not([hidden]) {background:var(--graphite);color:white;min-height:31px}
+  #reduceBtn[hidden],#sampleBtn[hidden]{display:none}
+  .rail-actions {flex-wrap:wrap}
   .timeline-head { display: flex; align-items: baseline; gap: 12px; }
   .timeline-title { margin: 0; font-size: 14px; font-weight: 700; flex: 0 0 auto; }
   .timeline-legend { margin: 0; font-size: 12px; color: var(--muted); flex: 1; min-width: 0; }
@@ -378,6 +382,7 @@
     <span class="project-file">sample storefront · local fixture</span>
   </div>
   <div class="rail-actions" aria-label="Recording and exports">
+    <button class="rail-btn" type="button" id="sampleBtn">Try a pricing bug</button>
     <button class="rail-btn" id="importBtn" type="button" title="Import a validated Replay recording (.json)">Import</button>
     <button class="rail-btn" id="exportSpecBtn" type="button" disabled title="Export a runnable Playwright spec">Export test</button>
     <button class="rail-btn primary" id="exportReportBtn" type="button" disabled title="Export a Markdown issue report">Export report</button>
@@ -411,7 +416,7 @@
 <main class="workbench" id="main">
   <div class="brief">
     <p class="invariant"><strong>Invariant</strong> &nbsp;total = subtotal − 10% of current subtotal</p>
-    <p class="finding" id="findingText">No actions recorded. Start recording, then use the left sample checkout.</p>
+    <p class="finding" id="findingText">Record the left checkout or try a pricing bug.</p>
   </div>
 
   <div class="version-switch" role="group" aria-label="Choose visible checkout version">
@@ -445,6 +450,7 @@
   <div class="timeline-head">
     <h2 class="timeline-title" id="eventsTitle">Action strip</h2>
     <p class="timeline-legend"><span class="legend-tick" aria-hidden="true"></span>Red tick marks a step where the price invariant fails. Violet marks the step you are viewing.</p>
+    <button class="undo-btn" type="button" id="reduceBtn" hidden>Trim to failure</button>
     <button class="undo-btn" id="undoBtn" type="button" disabled>Undo cut</button>
   </div>
   <div class="event-strip" id="eventStrip" role="group" aria-label="Recorded actions in order"></div>
@@ -1050,6 +1056,80 @@ function makeStorefrontDoc(version) {
     await commitCut(index);
   }
 
+const sampleBtn = document.getElementById('sampleBtn');
+  const reduceBtn = document.getElementById('reduceBtn');
+  const stripHint = document.querySelector('.timeline-legend');
+  const normalHint = stripHint.innerHTML;
+  function asEntries(actions) {
+    const engine = createCartEngine('buggy');
+    return actions.map((action,i)=>{
+      const {state} = engine.apply(action);
+      return {id:newId(i),action:clone(action),target:shortAction(action),
+        expectedSubtotal:state.subtotal,displayedTotal:state.total};
+    });
+  }
+  sampleBtn.onclick = async () => {
+    if (app.mode !== 'idle' || app.recording.length) return;
+    setAlert('');
+    app.recording = asEntries([
+      {type:'add',productId:'pouch'}, {type:'add',productId:'journal'},
+      {type:'remove',productId:'pouch'}, {type:'add',productId:'pen'},
+      {type:'applyVoucher',code:'SAVE10'}, {type:'increment',productId:'pen'}
+    ]);
+    app.undoStack=[];
+    await runReplay(true);
+  };
+  // The offending action must still be the first failure. Keep both prices exact.
+  function reducePath(entries, goal) {
+    let path = entries;
+    function keepsFailure(trial) {
+      const a=simulate('buggy',trial), b=simulate('fixed',trial);
+      const k=trial.length-1;
+      return a.every((r,i)=>r.ok && (i===k || r.holds)) && b.every(r=>r.holds)
+        && a[k].state.total===goal.buggyTotal && b[k].state.total===goal.fixedTotal
+        && a[k].expected===goal.expected;
+    }
+    if (!keepsFailure(path)) return null;
+    let budget=320;
+    // Remove ranges, then try pairs to eliminate separated add/remove actions.
+    for(let span=path.length-1;span>=1 && budget>0;span=Math.floor(span/2)){
+      for(let i=0;i+span<path.length && budget-->0;){
+        const trial=path.slice(0,i).concat(path.slice(i+span));
+        if(keepsFailure(trial)) path=trial;
+        else i++;
+      }
+    }
+    for(let i=0;i<path.length-2 && budget>0;i++){
+      for(let j=i+1;j<path.length-1 && budget-->0;j++){
+        const trial=path.filter((_,k)=>k!==i && k!==j);
+        if(keepsFailure(trial)){path=trial;i=-1;break;}
+      }
+    }
+    return path;
+  }
+  reduceBtn.onclick = async () => {
+    if(app.mode!=='idle' || app.divergence<0)return;
+    const goal=app.results[app.divergence];
+    const before=app.recording.length;
+    const path=reducePath(app.recording.slice(0,app.divergence+1),goal);
+    if(!path || path.length===before){
+      stripHint.textContent='No shorter path found with the same failing action and both prices.';
+      return;
+    }
+    app.undoStack.push({recording:clone(app.recording),results:clone(app.results),selected:app.selected,divergence:app.divergence});
+    if(app.undoStack.length>8)app.undoStack.shift();
+    setAlert('');
+    app.recording=asEntries(path.map(row=>row.action));
+    await runReplay(false);
+    const result=app.results[app.divergence];
+    if(!result || app.fault || result.error || result.buggyTotal!==goal.buggyTotal || result.fixedTotal!==goal.fixedTotal){
+      await undoCut();
+      setAlert('Could not confirm the shorter path. Restored your recording.');
+      return;
+    }
+    stripHint.textContent=before+' steps reduced to '+path.length+'. Same mismatch verified on both checkouts.';
+  };
+
   async function commitCut(index) {
     const countBefore = app.recording.length;
     app.undoStack.push({
@@ -1090,6 +1170,7 @@ function makeStorefrontDoc(version) {
     app.selected = previous.selected;
     app.divergence = previous.divergence;
     app.pendingCut = -1;
+    saveState();
     app.fault = '';
     setAlert('');
     renderAll(true);
@@ -1385,7 +1466,7 @@ function makeStorefrontDoc(version) {
     }
     if (app.mode === 'replaying') return { text: 'Replaying the recorded actions on both builds.', tone: '' };
     if (app.recording.length === 0) {
-      return { text: 'No actions recorded. Start recording, then use the left sample checkout.', tone: '' };
+      return { text: 'Record the left checkout or try a pricing bug.', tone: '' };
     }
     if (!app.results.length) {
       return { text: app.recording.length + ' actions recorded. Run replay to check both builds against the price invariant.', tone: '' };
@@ -1604,7 +1685,7 @@ function makeStorefrontDoc(version) {
       ? 'Use the left checkout. Stop when the wrong total is visible.'
       : app.mode === 'replaying'
         ? 'Running the same actions on v1.4.2 and v1.4.3.'
-        : 'Use the checkout frame, then stop and replay.';
+        : app.recording.length ? 'Inspect a step or export the result.' : 'Use the left checkout, then stop and replay.';
 
     const count = app.recording.length;
     const selected = Math.max(-1, app.selected);
@@ -1629,6 +1710,11 @@ function makeStorefrontDoc(version) {
     el.exportSpecBtn.disabled = !ready;
     el.exportReportBtn.disabled = !ready;
     el.importBtn.disabled = !idle;
+    sampleBtn.hidden = count>0 || !idle;
+    sampleBtn.disabled = el.recordBtn.disabled;
+    const failure = app.results[app.divergence];
+    reduceBtn.hidden = !idle || !failure || !!failure.error || !failure.fixedHolds || failure.buggyHolds || !ready;
+    stripHint.innerHTML=normalHint;
     el.undoBtn.disabled = !idle || app.undoStack.length === 0;
   }
 
