@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field Supply sample checkout fixture</title>
+<style>
+  body { margin: 0; background: #F7F8FA; color: #212438; font: 14px/1.4 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 24px; }
+  h1 { font-family: "Iowan Old Style", Palatino, Georgia, serif; font-weight: 400; font-size: 30px; margin: 0; }
+  .tag { color: #5C6074; font-size: 12px; margin: 4px 0 18px; }
+  .product { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #D8DBE4; }
+  .product h2 { font: inherit; font-weight: 650; margin: 0; }
+  .price { color: #5C6074; font-size: 12px; font-variant-numeric: tabular-nums; }
+  button { font: inherit; cursor: pointer; min-height: 34px; padding: 5px 11px; border: 1px solid #212438; border-radius: 2px; background: #fff; }
+  button:hover:not(:disabled) { border-color: #533AC4; color: #533AC4; }
+  button:focus-visible { outline: 3px solid #533AC4; outline-offset: 2px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 240px; justify-content: flex-end; }
+  .qty { min-width: 20px; text-align: center; font-weight: 700; }
+  .voucher { margin-top: 16px; padding-top: 16px; border-top: 1px solid #212438; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .receipt { margin-top: 16px; padding-top: 12px; border-top: 1px solid #D8DBE4; font-variant-numeric: tabular-nums; }
+  .row { display: flex; justify-content: space-between; max-width: 280px; margin-left: auto; padding: 3px 0; }
+  .row.total { font-size: 20px; font-weight: 700; border-top: 1px solid #D8DBE4; margin-top: 6px; padding-top: 8px; }
+  #message { min-height: 20px; color: #AA3029; font-weight: 650; margin: 10px 0 0; }
+  #state { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Field Supply</h1>
+  <p class="tag">Standalone sample checkout fixture for exported Cutline tests. Local sample data only.</p>
+  <div id="products"></div>
+  <div class="voucher" id="voucher"></div>
+  <p id="message" role="alert"></p>
+  <div class="receipt">
+    <div class="row"><span>Subtotal</span><span id="subtotal"></span></div>
+    <div class="row"><span>Voucher SAVE10</span><span id="discount"></span></div>
+    <div class="row total"><span>Total</span><span data-testid="total" id="total"></span></div>
+  </div>
+  <div id="state" data-subtotal="0" data-voucher=""></div>
+</main>
+<script>
+function createCartEngine(version) {
+  const CATALOG = [
+    { id: 'journal', name: 'Fieldnote journal', price: 1840 },
+    { id: 'pen', name: 'All-weather pen', price: 680 },
+    { id: 'pouch', name: 'Canvas pouch', price: 1450 }
+  ];
+  let cart = {};
+  let voucher = null;
+  let basis = 0;
+  function itemList() {
+    return CATALOG.map(function (p) { return { id: p.id, name: p.name, price: p.price, qty: cart[p.id] || 0 }; });
+  }
+  function totals() {
+    let subtotal = 0;
+    CATALOG.forEach(function (p) { subtotal += p.price * (cart[p.id] || 0); });
+    let discount = 0;
+    if (voucher === 'SAVE10') {
+      const base = version === 'buggy' ? basis : subtotal;
+      discount = Math.min(subtotal, Math.round(base * 0.10));
+    }
+    return { subtotal: subtotal, discount: discount, total: subtotal - discount };
+  }
+  function snapshot() {
+    const t = totals();
+    return { version: version, items: itemList(), voucher: voucher, basis: voucher ? (version === 'buggy' ? basis : t.subtotal) : 0, subtotal: t.subtotal, discount: t.discount, total: t.total };
+  }
+  function apply(action) {
+    let error = null;
+    const type = action && action.type;
+    const product = action && CATALOG.find(function (p) { return p.id === action.productId; });
+    if (type === 'add') {
+      if (!product) error = 'Unknown product.';
+      else cart[product.id] = (cart[product.id] || 0) + 1;
+    } else if (type === 'increment') {
+      if (!product) error = 'Unknown product.';
+      else if (!cart[product.id]) error = 'Add the item before increasing its quantity.';
+      else cart[product.id] += 1;
+    } else if (type === 'decrement') {
+      if (!product) error = 'Unknown product.';
+      else if (!cart[product.id]) error = 'Add the item before decreasing its quantity.';
+      else if (cart[product.id] <= 1) error = 'Quantity is already 1.';
+      else cart[product.id] -= 1;
+    } else if (type === 'remove') {
+      if (!product) error = 'Unknown product.';
+      else if (!cart[product.id]) error = 'The item is not in the cart.';
+      else delete cart[product.id];
+    } else if (type === 'applyVoucher') {
+      if (action.code !== 'SAVE10') error = 'Only SAVE10 is accepted.';
+      else if (totals().subtotal === 0) error = 'Add an item before applying SAVE10.';
+      else { voucher = 'SAVE10'; if (version === 'buggy') basis = totals().subtotal; }
+    } else if (type === 'removeVoucher') {
+      if (voucher !== 'SAVE10') error = 'No voucher is applied.';
+      else { voucher = null; basis = 0; }
+    } else {
+      error = 'Unsupported action.';
+    }
+    return { ok: !error, error: error, state: snapshot() };
+  }
+  function reset() { cart = {}; voucher = null; basis = 0; return snapshot(); }
+  return { apply: apply, reset: reset, snapshot: snapshot, products: CATALOG };
+}
+
+var params = new URLSearchParams(window.location.search);
+var version = params.get('version') === 'fixed' ? 'fixed' : 'buggy';
+var engine = createCartEngine(version);
+var currentState = engine.reset();
+
+function money(cents) { return (cents < 0 ? '-$' : '$') + (Math.abs(cents) / 100).toFixed(2); }
+
+function render(message) {
+  var products = document.getElementById('products');
+  products.textContent = '';
+  currentState.items.forEach(function (p) {
+    var row = document.createElement('section');
+    row.className = 'product';
+    var info = document.createElement('div');
+    var name = document.createElement('h2');
+    name.textContent = p.name;
+    var price = document.createElement('div');
+    price.className = 'price';
+    price.textContent = money(p.price);
+    info.appendChild(name);
+    info.appendChild(price);
+    var controls = document.createElement('div');
+    controls.className = 'controls';
+    if (p.qty === 0) {
+      var add = document.createElement('button');
+      add.type = 'button';
+      add.dataset.testid = 'add-' + p.id;
+      add.textContent = 'Add';
+      add.addEventListener('click', function () { act({ type: 'add', productId: p.id }); });
+      controls.appendChild(add);
+    } else {
+      var minus = document.createElement('button');
+      minus.type = 'button';
+      minus.dataset.testid = 'decrement-' + p.id;
+      minus.textContent = '−';
+      minus.disabled = p.qty <= 1;
+      minus.setAttribute('aria-label', 'Decrease ' + p.name + ' quantity');
+      minus.addEventListener('click', function () { act({ type: 'decrement', productId: p.id }); });
+      var qty = document.createElement('span');
+      qty.className = 'qty';
+      qty.textContent = String(p.qty);
+      var plus = document.createElement('button');
+      plus.type = 'button';
+      plus.dataset.testid = 'increment-' + p.id;
+      plus.textContent = '+';
+      plus.setAttribute('aria-label', 'Increase ' + p.name + ' quantity');
+      plus.addEventListener('click', function () { act({ type: 'increment', productId: p.id }); });
+      var remove = document.createElement('button');
+      remove.type = 'button';
+      remove.dataset.testid = 'remove-' + p.id;
+      remove.textContent = 'Remove';
+      remove.addEventListener('click', function () { act({ type: 'remove', productId: p.id }); });
+      controls.appendChild(minus);
+      controls.appendChild(qty);
+      controls.appendChild(plus);
+      controls.appendChild(remove);
+    }
+    row.appendChild(info);
+    row.appendChild(controls);
+    products.appendChild(row);
+  });
+
+  var voucher = document.getElementById('voucher');
+  voucher.textContent = '';
+  var label = document.createElement('strong');
+  label.textContent = 'Voucher';
+  voucher.appendChild(label);
+  if (currentState.voucher === 'SAVE10') {
+    var code = document.createElement('span');
+    code.textContent = 'SAVE10 applied';
+    var removeVoucher = document.createElement('button');
+    removeVoucher.type = 'button';
+    removeVoucher.dataset.testid = 'remove-save10';
+    removeVoucher.textContent = 'Remove voucher';
+    removeVoucher.addEventListener('click', function () { act({ type: 'removeVoucher' }); });
+    voucher.appendChild(code);
+    voucher.appendChild(removeVoucher);
+  } else {
+    var apply = document.createElement('button');
+    apply.type = 'button';
+    apply.dataset.testid = 'apply-save10';
+    apply.textContent = 'Apply SAVE10';
+    apply.addEventListener('click', function () { act({ type: 'applyVoucher', code: 'SAVE10' }); });
+    voucher.appendChild(apply);
+  }
+
+  document.getElementById('subtotal').textContent = money(currentState.subtotal);
+  document.getElementById('discount').textContent = '−' + money(currentState.discount);
+  document.getElementById('total').textContent = money(currentState.total);
+  var state = document.getElementById('state');
+  state.dataset.subtotal = String(currentState.subtotal);
+  state.dataset.voucher = currentState.voucher || '';
+  state.dataset.total = String(currentState.total);
+  state.dataset.version = version;
+  document.getElementById('message').textContent = message || '';
+}
+
+function act(action) {
+  var result = engine.apply(action);
+  currentState = result.state;
+  render(result.error || '');
+}
+
+render('');
+</script>
+</body>
+</html>

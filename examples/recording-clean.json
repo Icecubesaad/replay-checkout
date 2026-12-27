@@ -1,0 +1,15 @@
+{
+  "schema": "cutline.recording/v1",
+  "fixture": "cutline-demo-store",
+  "createdAt": "2026-12-27T00:00:00.000Z",
+  "actions": [
+    { "id": "a-01", "type": "add", "productId": "pouch" },
+    { "id": "a-02", "type": "add", "productId": "pen" },
+    { "id": "a-03", "type": "applyVoucher", "code": "SAVE10" }
+  ],
+  "captured": [
+    { "id": "a-01", "target": "Add Canvas pouch", "expectedSubtotal": 1450, "displayedTotal": 1450 },
+    { "id": "a-02", "target": "Add All-weather pen", "expectedSubtotal": 2130, "displayedTotal": 2130 },
+    { "id": "a-03", "target": "Apply SAVE10 voucher", "expectedSubtotal": 2130, "displayedTotal": 1917 }
+  ]
+}

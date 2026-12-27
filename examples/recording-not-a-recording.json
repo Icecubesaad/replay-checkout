@@ -1,0 +1,8 @@
+{
+  "schema": "cutline.recording/v1",
+  "fixture": "cutline-demo-store",
+  "actions": [
+    { "id": "a-01", "type": "add", "productId": "journal" },
+    { "id": "a-02", "type": "script", "source": "alert(1)" }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schema": "cutline.recording/v1",
+  "fixture": "cutline-demo-store",
+  "createdAt": "2026-12-27T00:00:00.000Z",
+  "actions": [
+    { "id": "a-01", "type": "add", "productId": "journal" },
+    { "id": "a-02", "type": "add", "productId": "pen" },
+    { "id": "a-03", "type": "applyVoucher", "code": "SAVE10" },
+    { "id": "a-04", "type": "increment", "productId": "pen" }
+  ],
+  "captured": [
+    { "id": "a-01", "target": "Add Fieldnote journal", "expectedSubtotal": 1840, "displayedTotal": 1840 },
+    { "id": "a-02", "target": "Add All-weather pen", "expectedSubtotal": 2520, "displayedTotal": 2520 },
+    { "id": "a-03", "target": "Apply SAVE10 voucher", "expectedSubtotal": 2520, "displayedTotal": 2268 },
+    { "id": "a-04", "target": "Increase All-weather pen quantity", "expectedSubtotal": 3200, "displayedTotal": 2948 }
+  ]
+}

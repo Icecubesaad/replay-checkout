@@ -1,0 +1,1762 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Replay · Checkout replay desk</title>
+<style>
+  :root {
+    --work: #F7F8FA;
+    --graphite: #212438;
+    --violet: #533AC4;
+    --violet-tint: #EEEAF8;
+    --red: #AA3029;
+    --red-tint: #F7E9E7;
+    --moss: #176749;
+    --moss-tint: #E8F1EC;
+    --paper: #FFFFFF;
+    --rule: #D8DBE4;
+    --muted: #5C6074;
+    --faint: #8A8EA1;
+    --display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --ui: "Avenir Next", Avenir, "Segoe UI", system-ui, -apple-system, sans-serif;
+    --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--work);
+    color: var(--graphite);
+    font-family: var(--ui);
+    font-size: 14px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    display: grid;
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    overflow: hidden;
+  }
+  button { font: inherit; color: inherit; }
+  button, [tabindex] { -webkit-tap-highlight-color: transparent; }
+  button:focus-visible, a:focus-visible, input:focus-visible {
+    outline: 3px solid var(--violet);
+    outline-offset: 2px;
+  }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+  }
+  .skip-link {
+    position: absolute; left: 12px; top: -60px; z-index: 50;
+    background: var(--paper); color: var(--graphite); padding: 10px 14px;
+    border: 2px solid var(--violet); font-weight: 700;
+  }
+  .skip-link:focus { top: 8px; }
+
+  /* Top rail: editing-suite chrome, held to one dark band. */
+  .rail {
+    min-height: 54px;
+    background: var(--graphite);
+    color: #FFFFFF;
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    padding: 8px 20px;
+  }
+  .brand {
+    display: flex; align-items: baseline; gap: 10px; flex: 0 0 auto;
+  }
+  .brand-name {
+    font-family: var(--display);
+    font-size: 25px;
+    line-height: 1;
+    letter-spacing: -0.01em;
+  }
+  .brand-rule {
+    width: 1px; height: 18px; background: rgba(255,255,255,.28); align-self: center;
+  }
+  .brand-sub {
+    font-size: 12px; color: rgba(255,255,255,.7); white-space: nowrap;
+  }
+  .project {
+    min-width: 0; flex: 1; display: flex; align-items: baseline; gap: 10px;
+    padding-left: 20px; border-left: 1px solid rgba(255,255,255,.16);
+  }
+  .project-name { font-weight: 650; font-size: 14px; white-space: nowrap; }
+  .project-file {
+    color: rgba(255,255,255,.62); font-size: 12px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .rail-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+  .rail-btn {
+    background: transparent; border: 1px solid rgba(255,255,255,.26);
+    color: #FFFFFF; min-height: 34px; padding: 6px 11px; border-radius: 3px;
+    font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  }
+  .rail-btn:hover:not(:disabled) { background: rgba(255,255,255,.11); border-color: rgba(255,255,255,.5); }
+  .rail-btn:focus-visible { outline-color: #FFFFFF; }
+  .rail-btn:disabled { color: rgba(255,255,255,.38); border-color: rgba(255,255,255,.12); cursor: not-allowed; }
+  .rail-btn.primary { border-color: #A996FF; background: #5C45CE; }
+  .rail-btn.primary:hover:not(:disabled) { background: #6B55DC; }
+
+  /* Transport */
+  .transport {
+    background: var(--paper);
+    border-bottom: 1px solid var(--rule);
+    min-height: 56px;
+    padding: 8px 20px;
+    display: flex; align-items: center; gap: 16px;
+  }
+  .record-btn {
+    display: inline-flex; align-items: center; gap: 9px;
+    min-height: 38px; padding: 7px 15px 7px 12px;
+    border: 1px solid var(--red); background: var(--paper); color: var(--red);
+    border-radius: 3px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  }
+  .record-btn:hover:not(:disabled) { background: var(--red-tint); }
+  .record-btn .rec-mark { width: 10px; height: 10px; background: currentColor; border-radius: 50%; flex: 0 0 auto; }
+  .record-btn[aria-pressed="true"] { background: var(--red); color: #FFFFFF; }
+  .record-btn:disabled { opacity: .45; cursor: not-allowed; }
+  .record-btn[aria-pressed="true"]:focus-visible { outline-color: var(--graphite); }
+
+  .transport-state { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+  .transport-mode { font-size: 12px; font-weight: 700; color: var(--graphite); }
+  .transport-caption {
+    font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .transport-nav { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+  .nav-btn {
+    min-height: 36px; padding: 6px 10px; background: transparent; border: 1px solid transparent;
+    border-radius: 3px; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  }
+  .nav-btn:hover:not(:disabled) { background: var(--work); border-color: var(--rule); }
+  .nav-btn:disabled { color: #A1A4B2; cursor: not-allowed; }
+  .nav-btn.replay { color: #FFFFFF; background: var(--violet); padding: 7px 15px; margin: 0 5px; }
+  .nav-btn.replay:hover:not(:disabled) { background: #452FB0; border-color: #452FB0; }
+  .nav-btn.replay:disabled { background: #C9C2EA; color: #FFFFFF; }
+  .step-readout {
+    flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 1px;
+    padding-left: 15px; border-left: 1px solid var(--rule); min-width: 100px;
+  }
+  .step-counter { font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: .02em; }
+  .step-label { font-size: 11px; color: var(--muted); }
+
+  /* Alert */
+  .alert {
+    margin: 0; padding: 10px 20px; background: var(--red-tint); color: #761E19;
+    border-bottom: 1px solid #E6BDB8; font-size: 13px; font-weight: 600;
+  }
+  .alert[hidden] { display: none; }
+
+  /* Brief */
+  .brief {
+    display: flex; align-items: baseline; gap: 8px 22px; flex-wrap: wrap;
+    padding: 9px 20px 0; min-height: 34px;
+  }
+  .invariant {
+    margin: 0; font-size: 12.5px; color: var(--muted); flex: 0 0 auto;
+    font-variant-numeric: tabular-nums;
+  }
+  .invariant strong { color: var(--graphite); font-weight: 700; }
+  .finding { margin: 0; font-size: 13px; line-height: 1.4; flex: 1 1 420px; min-width: 0; }
+  .finding.fail { color: #7E241F; }
+  .finding.pass { color: #13543B; }
+
+  /* Workbench */
+  .alert { grid-row: 2; }
+  .timeline { grid-row: 5; }
+  .transport { grid-row: 3; }
+  .workbench { grid-row: 4;
+    min-height: 0; padding: 10px 20px 12px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .version-switch { display: none; }
+  .panes {
+    flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px;
+  }
+  .pane {
+    min-width: 0; min-height: 0; display: flex; flex-direction: column;
+    background: var(--paper); border: 1px solid #C9CDD9; border-radius: 3px;
+    position: relative; overflow: hidden;
+  }
+  .pane::before, .pane::after {
+    content: ""; position: absolute; width: 10px; height: 10px; z-index: 2; pointer-events: none;
+  }
+  .pane::before { top: 7px; left: 7px; border-top: 1px solid #B9BDCB; border-left: 1px solid #B9BDCB; }
+  .pane::after { bottom: 7px; right: 7px; border-bottom: 1px solid #B9BDCB; border-right: 1px solid #B9BDCB; }
+  .pane-head {
+    min-height: 44px; display: flex; align-items: baseline; justify-content: space-between;
+    gap: 12px; padding: 9px 14px 8px 16px; border-bottom: 1px solid var(--rule);
+    background: var(--paper); flex: 0 0 auto;
+  }
+  .pane-title { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.005em; }
+  .pane-title .version {
+    font-family: var(--display); font-weight: 400; font-size: 20px; letter-spacing: 0;
+    margin-left: 4px;
+  }
+  .pane-state { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .pane.fixed .pane-state { color: var(--moss); }
+  .pane.replaying .pane-state { color: var(--violet); font-weight: 700; }
+  .pane.recording .pane-state { color: var(--red); font-weight: 700; }
+  .frame-wrap { flex: 1; min-height: 0; position: relative; background: var(--work); }
+  .frame-wrap iframe {
+    display: block; width: 100%; height: 100%; border: 0; background: var(--work);
+  }
+  .frame-wrap.is-locked iframe { opacity: .78; filter: saturate(.8); pointer-events: none; }
+  .frame-wrap.is-locked::after {
+    content: "Playback"; position: absolute; right: 10px; top: 8px;
+    font-size: 11px; font-weight: 700; color: var(--muted); background: rgba(247,248,250,.94);
+    padding: 3px 7px; border: 1px solid var(--rule); border-radius: 2px; pointer-events: none;
+  }
+  .frame-wrap.is-waiting::after { content: "Waiting for replay"; }
+
+  /* Timeline: filmstrip with a single red failure tick. */
+  .timeline {
+    background: var(--paper); border-top: 1px solid #C9CDD9;
+    padding: 10px 20px 12px; display: flex; flex-direction: column; gap: 8px;
+    flex: 0 0 auto;
+  }
+  .timeline-head { display: flex; align-items: baseline; gap: 12px; }
+  .timeline-title { margin: 0; font-size: 14px; font-weight: 700; flex: 0 0 auto; }
+  .timeline-legend { margin: 0; font-size: 12px; color: var(--muted); flex: 1; min-width: 0; }
+  .legend-tick {
+    display: inline-block; width: 3px; height: 11px; background: var(--red);
+    vertical-align: -1px; margin-right: 4px;
+  }
+  .undo-btn {
+    flex: 0 0 auto; background: transparent; border: 1px solid var(--rule); border-radius: 3px;
+    min-height: 30px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .undo-btn:hover:not(:disabled) { background: var(--work); border-color: #AEB3C3; }
+  .undo-btn:disabled { color: #9A9EAC; cursor: not-allowed; }
+  .event-strip {
+    display: flex; align-items: stretch; gap: 7px; overflow-x: auto; overflow-y: hidden;
+    padding: 5px 2px 8px; scrollbar-width: thin; scrollbar-color: #B7BBC8 transparent;
+    scroll-snap-type: x proximity; min-height: 86px;
+  }
+  .event-strip::-webkit-scrollbar { height: 7px; }
+  .event-strip::-webkit-scrollbar-thumb { background: #B7BBC8; border-radius: 4px; }
+  .empty-strip {
+    flex: 1 1 auto; min-height: 72px; display: flex; align-items: center; justify-content: flex-start;
+    color: var(--muted); font-size: 13px; border: 1px dashed #C4C8D5; border-radius: 3px;
+    padding: 10px 14px; background: var(--work);
+  }
+  .event {
+    position: relative; flex: 0 0 158px; min-height: 72px; text-align: left; cursor: pointer;
+    background: var(--paper); border: 1px solid #C9CDD9; border-radius: 2px;
+    padding: 7px 9px 12px; display: flex; flex-direction: column; gap: 3px;
+    scroll-snap-align: center; font-variant-numeric: tabular-nums;
+  }
+  .event:hover { border-color: #959AAD; background: #FCFCFE; }
+  .event[aria-pressed="true"] {
+    border-color: var(--violet); background: var(--violet-tint);
+    box-shadow: 0 0 0 1px var(--violet);
+  }
+  .event-order {
+    font-family: var(--mono); font-size: 10.5px; font-weight: 700; color: var(--muted); letter-spacing: .04em;
+  }
+  .event[aria-pressed="true"] .event-order { color: #3D2A99; }
+  .event-target {
+    font-size: 12.5px; font-weight: 650; line-height: 1.25; color: var(--graphite);
+    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  }
+  .event-money {
+    margin-top: auto; display: flex; flex-wrap: wrap; gap: 1px 8px;
+    font-size: 11.5px; color: var(--muted); line-height: 1.3;
+  }
+  .event-money .seen { color: var(--graphite); font-weight: 650; }
+  .event-failed .event-money .seen { color: var(--red); }
+  .event-tick {
+    position: absolute; left: 50%; bottom: -7px; width: 4px; height: 11px;
+    margin-left: -2px; background: var(--red); border-radius: 0 0 1px 1px;
+  }
+  .event.is-first-fail { border-color: var(--red); }
+  .event.is-first-fail[aria-pressed="true"] { border-color: var(--violet); }
+  .event.is-first-fail:not([aria-pressed="true"]) { box-shadow: inset 3px 0 0 var(--red); }
+  .event.is-pending { opacity: .82; }
+
+  .detail {
+    min-height: 47px; display: flex; align-items: center; gap: 16px;
+    padding-top: 8px; border-top: 1px solid var(--rule);
+  }
+  .detail-copy { flex: 1; min-width: 0; }
+  .detail-headline { margin: 0; font-size: 13px; font-weight: 650; line-height: 1.35; }
+  .detail-numbers {
+    margin: 2px 0 0; font-size: 12.5px; color: var(--muted); line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+  }
+  .detail-numbers .exp { color: var(--graphite); font-weight: 650; }
+  .detail-numbers .good { color: var(--moss); font-weight: 650; }
+  .detail-numbers .bad { color: var(--red); font-weight: 700; }
+  .cut-btn {
+    flex: 0 0 auto; background: var(--paper); border: 1px solid #AEB3C3; border-radius: 3px;
+    min-height: 34px; padding: 6px 11px; font-size: 12.5px; font-weight: 650; cursor: pointer;
+    white-space: nowrap;
+  }
+  .cut-btn:hover:not(:disabled) { background: var(--red-tint); border-color: var(--red); color: var(--red); }
+  .cut-btn:disabled { color: #9A9EAC; border-color: var(--rule); cursor: not-allowed; }
+  .cut-btn.confirm { background: var(--red); border-color: var(--red); color: #FFFFFF; }
+  .cut-btn.confirm:hover { background: #8C251F; color: #FFFFFF; }
+  .detail-empty { margin: 0; color: var(--muted); font-size: 13px; }
+
+  @media (max-width: 1120px) {
+    .brand-sub { display: none; }
+    .project { padding-left: 14px; }
+    .event { flex-basis: 148px; }
+  }
+
+  @media (max-width: 760px) {
+    html, body { height: auto; min-height: 100%; }
+    body { display: block; overflow: visible; padding-bottom: 24px; }
+    .rail { padding: 10px 14px; flex-wrap: wrap; gap: 8px 12px; }
+    .brand-name { font-size: 23px; }
+    .brand-rule, .brand-sub { display: none; }
+    .project { flex: 1 1 auto; border-left: 0; padding-left: 0; gap: 8px; }
+    .project-file { display: none; }
+    .project-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+    .rail-actions { flex: 1 0 100%; gap: 6px; }
+    .rail-btn { flex: 1 1 0; padding: 7px 6px; font-size: 12px; text-align: center; }
+    .transport { padding: 9px 14px; flex-wrap: wrap; gap: 8px 10px; }
+    .record-btn { order: 1; }
+    .transport-state { order: 2; flex: 1 1 120px; }
+    .transport-caption { display: none; }
+    .step-readout { order: 3; border-left: 0; padding-left: 0; min-width: 0; }
+    .transport-nav { order: 4; flex: 1 0 100%; justify-content: space-between; border-top: 1px solid var(--rule); padding-top: 8px; }
+    .nav-btn { padding: 6px 8px; }
+    .nav-btn.replay { margin: 0 3px; }
+    .brief { padding: 10px 14px 0; gap: 5px; }
+    .finding { flex-basis: 100%; }
+    .workbench { padding: 10px 14px 12px; gap: 9px; }
+    .version-switch {
+      display: flex; background: #ECEEF3; border: 1px solid var(--rule);
+      border-radius: 3px; padding: 3px; gap: 3px;
+    }
+    .version-switch button {
+      flex: 1; min-height: 36px; border: 1px solid transparent; border-radius: 2px;
+      background: transparent; font-size: 13px; font-weight: 650; cursor: pointer; color: var(--muted);
+    }
+    .version-switch button[aria-pressed="true"] {
+      background: var(--paper); border-color: #BDC1CF; color: var(--graphite);
+      box-shadow: 0 1px 0 rgba(33,36,56,.06);
+    }
+    .panes { display: block; }
+    .pane { display: none; height: 610px; }
+    .pane.is-mobile-visible { display: flex; }
+    .frame-wrap.is-locked::after { content: "Playback"; }
+    .timeline { padding: 12px 14px 16px; gap: 7px; }
+    .timeline-head { flex-wrap: wrap; gap: 4px 10px; }
+    .timeline-legend { flex-basis: 100%; order: 3; }
+    .undo-btn { margin-left: auto; }
+    .event { flex-basis: 150px; }
+    .detail { align-items: flex-start; flex-wrap: wrap; gap: 8px 12px; }
+    .detail-copy { flex-basis: 100%; }
+    .cut-btn { margin-left: auto; }
+    .alert { padding: 10px 14px; }
+  }
+  @media (max-width: 380px) {
+    .pane { height: 628px; }
+    .nav-btn { font-size: 12px; padding: 6px 6px; }
+    .record-btn { padding-right: 11px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
+  }
+</style>
+<link rel="icon" href="data:,">
+</head>
+<body data-mode="idle">
+<a class="skip-link" href="#eventsTitle">Skip to action strip</a>
+
+<header class="rail">
+  <div class="brand" aria-label="Replay">
+    <span class="brand-name">Replay</span>
+    <span class="brand-rule" aria-hidden="true"></span>
+    <span class="brand-sub">Checkout replay desk</span>
+  </div>
+  <div class="project">
+    <span class="project-name">Stale voucher · SAVE10</span>
+    <span class="project-file">sample storefront · local fixture</span>
+  </div>
+  <div class="rail-actions" aria-label="Recording and exports">
+    <button class="rail-btn" id="importBtn" type="button" title="Import a validated Replay recording (.json)">Import</button>
+    <button class="rail-btn" id="exportSpecBtn" type="button" disabled title="Export a runnable Playwright spec">Export test</button>
+    <button class="rail-btn primary" id="exportReportBtn" type="button" disabled title="Export a Markdown issue report">Export report</button>
+  </div>
+  <input class="sr-only" id="importInput" type="file" accept=".json,application/json" aria-label="Choose a Replay recording file">
+</header>
+
+<p class="alert" id="alert" role="alert" hidden></p>
+
+<section class="transport" aria-label="Recording and replay transport">
+  <button class="record-btn" id="recordBtn" type="button" aria-pressed="false">
+    <span class="rec-mark" aria-hidden="true"></span><span id="recordLabel">Start recording</span>
+  </button>
+  <div class="transport-state">
+    <span class="transport-mode" id="transportMode">Idle</span>
+    <span class="transport-caption" id="transportCaption">Use the checkout frame, then stop and replay.</span>
+  </div>
+  <div class="transport-nav" role="group" aria-label="Step through recorded actions">
+    <button class="nav-btn" id="startBtn" type="button">Start</button>
+    <button class="nav-btn" id="prevBtn" type="button">Previous</button>
+    <button class="nav-btn replay" id="replayBtn" type="button">Run replay</button>
+    <button class="nav-btn" id="nextBtn" type="button">Next</button>
+    <button class="nav-btn" id="endBtn" type="button">End</button>
+  </div>
+  <div class="step-readout" aria-live="polite" aria-atomic="true">
+    <span class="step-counter" id="stepCounter">STEP 00 / 00</span>
+    <span class="step-label" id="stepLabel">No actions captured</span>
+  </div>
+</section>
+
+<main class="workbench" id="main">
+  <div class="brief">
+    <p class="invariant"><strong>Invariant</strong> &nbsp;total = subtotal − 10% of current subtotal</p>
+    <p class="finding" id="findingText">No actions recorded. Start recording, then use the left sample checkout.</p>
+  </div>
+
+  <div class="version-switch" role="group" aria-label="Choose visible checkout version">
+    <button type="button" id="showBuggyBtn" data-view="buggy" aria-pressed="true">Checkout v1.4.2</button>
+    <button type="button" id="showFixedBtn" data-view="fixed" aria-pressed="false">Checkout v1.4.3</button>
+  </div>
+
+  <section class="panes" aria-label="Checkout comparison">
+    <article class="pane buggy is-mobile-visible" id="paneBuggy" data-pane="buggy">
+      <header class="pane-head">
+        <h2 class="pane-title">Checkout <span class="version">v1.4.2</span></h2>
+        <span class="pane-state" id="stateBuggy">Open build</span>
+      </header>
+      <div class="frame-wrap" id="wrapBuggy">
+        <iframe id="frameBuggy" title="Sample storefront, Checkout v1.4.2, buggy pricing build"></iframe>
+      </div>
+    </article>
+    <article class="pane fixed" id="paneFixed" data-pane="fixed">
+      <header class="pane-head">
+        <h2 class="pane-title">Checkout <span class="version">v1.4.3</span></h2>
+        <span class="pane-state" id="stateFixed">Replay build</span>
+      </header>
+      <div class="frame-wrap" id="wrapFixed">
+        <iframe id="frameFixed" title="Sample storefront, Checkout v1.4.3, corrected pricing build"></iframe>
+      </div>
+    </article>
+  </section>
+</main>
+
+<section class="timeline" aria-labelledby="eventsTitle">
+  <div class="timeline-head">
+    <h2 class="timeline-title" id="eventsTitle">Action strip</h2>
+    <p class="timeline-legend"><span class="legend-tick" aria-hidden="true"></span>Red tick marks a step where the price invariant fails. Violet marks the step you are viewing.</p>
+    <button class="undo-btn" id="undoBtn" type="button" disabled>Undo cut</button>
+  </div>
+  <div class="event-strip" id="eventStrip" role="group" aria-label="Recorded actions in order"></div>
+  <div class="detail" id="detail"></div>
+</section>
+
+<script>
+/* The pricing engine is the single source of truth. The same function is
+   serialized into each sandboxed srcdoc frame and used for local probes. */
+function createCartEngine(version) {
+  const CATALOG = [
+    { id: 'journal', name: 'Fieldnote journal', price: 1840 },
+    { id: 'pen', name: 'All-weather pen', price: 680 },
+    { id: 'pouch', name: 'Canvas pouch', price: 1450 }
+  ];
+  let cart = {};
+  let voucher = null;
+  let basis = 0;
+
+  function itemList() {
+    return CATALOG.map(function (p) {
+      return { id: p.id, name: p.name, price: p.price, qty: cart[p.id] || 0 };
+    });
+  }
+  function totals() {
+    let subtotal = 0;
+    CATALOG.forEach(function (p) { subtotal += p.price * (cart[p.id] || 0); });
+    let discount = 0;
+    if (voucher === 'SAVE10') {
+      const base = version === 'buggy' ? basis : subtotal;
+      discount = Math.min(subtotal, Math.round(base * 0.10));
+    }
+    return { subtotal: subtotal, discount: discount, total: subtotal - discount };
+  }
+  function snapshot() {
+    const t = totals();
+    return {
+      version: version,
+      items: itemList(),
+      voucher: voucher,
+      basis: voucher ? (version === 'buggy' ? basis : t.subtotal) : 0,
+      subtotal: t.subtotal,
+      discount: t.discount,
+      total: t.total
+    };
+  }
+  function apply(action) {
+    let error = null;
+    const type = action && action.type;
+    const product = action && CATALOG.find(function (p) { return p.id === action.productId; });
+    if (type === 'add') {
+      if (!product) error = 'That product is not in the sample catalog.';
+      else cart[product.id] = (cart[product.id] || 0) + 1;
+    } else if (type === 'increment') {
+      if (!product) error = 'That product is not in the sample catalog.';
+      else if (!cart[product.id]) error = 'Add ' + product.name + ' before increasing its quantity.';
+      else cart[product.id] += 1;
+    } else if (type === 'decrement') {
+      if (!product) error = 'That product is not in the sample catalog.';
+      else if (!cart[product.id]) error = 'Add ' + product.name + ' before decreasing its quantity.';
+      else if (cart[product.id] <= 1) error = product.name + ' is already at quantity 1. Remove it instead.';
+      else cart[product.id] -= 1;
+    } else if (type === 'remove') {
+      if (!product) error = 'That product is not in the sample catalog.';
+      else if (!cart[product.id]) error = product.name + ' is not in the cart.';
+      else delete cart[product.id];
+    } else if (type === 'applyVoucher') {
+      if (action.code !== 'SAVE10') error = 'This fixture accepts only voucher SAVE10.';
+      else if (totals().subtotal === 0) error = 'Add an item before applying SAVE10.';
+      else {
+        voucher = 'SAVE10';
+        if (version === 'buggy') basis = totals().subtotal;
+      }
+    } else if (type === 'removeVoucher') {
+      if (voucher !== 'SAVE10') error = 'No voucher is applied.';
+      else { voucher = null; basis = 0; }
+    } else {
+      error = 'Unsupported recorded action.';
+    }
+    return { ok: !error, error: error, state: snapshot() };
+  }
+  function reset() { cart = {}; voucher = null; basis = 0; return snapshot(); }
+  function restore(state) {
+    cart = {};
+    if (state && Array.isArray(state.items)) {
+      state.items.forEach(function (item) {
+        if (item && CATALOG.some(function (p) { return p.id === item.id; }) && Number.isFinite(item.qty) && item.qty > 0) {
+          cart[item.id] = Math.floor(item.qty);
+        }
+      });
+    }
+    voucher = state && state.voucher === 'SAVE10' ? 'SAVE10' : null;
+    basis = state && Number.isFinite(state.basis) ? state.basis : 0;
+    return snapshot();
+  }
+  return { apply: apply, reset: reset, restore: restore, snapshot: snapshot, products: CATALOG };
+}
+
+function makeStorefrontDoc(version) {
+  const engineSource = createCartEngine.toString();
+  const style = `
+    :root{--work:#F7F8FA;--ink:#212438;--violet:#533AC4;--violet-tint:#EEEAF8;--red:#AA3029;--red-tint:#F7E9E7;--moss:#176749;--rule:#D8DBE4;--muted:#5C6074;--paper:#FFFFFF;--display:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--ui:"Avenir Next",Avenir,"Segoe UI",system-ui,-apple-system,sans-serif}
+    *{box-sizing:border-box}html,body{margin:0;min-height:100%}body{background:var(--work);color:var(--ink);font-family:var(--ui);font-size:13px;line-height:1.35;-webkit-font-smoothing:antialiased}
+    button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3px solid var(--violet);outline-offset:2px}
+    .store{padding:14px 16px 18px;max-width:760px;margin:0 auto}
+    .store-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-bottom:9px;border-bottom:1px solid var(--ink)}
+    .shop-name{margin:0;font-family:var(--display);font-weight:400;font-size:24px;line-height:1;letter-spacing:-.01em}
+    .fixture-tag{font-size:10.5px;color:var(--muted);white-space:nowrap;padding-bottom:1px}
+    .products{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-bottom:1px solid var(--rule)}
+    .product{min-width:0;padding:12px 12px 12px 0;display:flex;flex-direction:column;gap:5px}
+    .product + .product{border-left:1px solid var(--rule);padding-left:12px}
+    .product:last-child{padding-right:0}
+    .art{height:88px;display:flex;align-items:center;justify-content:center;background:#F0F2F6;border:1px solid #E0E3EB}
+    .art svg{width:84px;height:76px;display:block}
+    .product h3{margin:3px 0 0;font-family:var(--display);font-weight:400;font-size:18px;line-height:1.1;letter-spacing:-.005em}
+    .price{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+    .add-btn{margin-top:2px;width:100%;min-height:32px;border:1px solid var(--ink);background:var(--ink);color:#fff;border-radius:2px;font-weight:650;font-size:12.5px}
+    .add-btn:hover{background:#30344D;border-color:#30344D}
+    .qty-row{display:flex;align-items:center;gap:7px;margin-top:2px;min-height:32px}
+    .qty-btn{width:32px;height:32px;border:1px solid #AEB3C3;background:var(--paper);border-radius:2px;font-size:17px;line-height:1;font-weight:600;padding:0}
+    .qty-btn:hover:not(:disabled){border-color:var(--violet);color:var(--violet)}
+    .qty-btn:disabled{color:#A7ABB9;cursor:not-allowed}
+    .qty-num{min-width:22px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+    .remove-btn{margin-left:auto;border:0;background:transparent;padding:5px 0 5px 4px;color:var(--muted);text-decoration:underline;text-underline-offset:2px;font-size:11.5px}
+    .remove-btn:hover{color:var(--red)}
+    .message{min-height:18px;margin:7px 0 0;font-size:11.5px;font-weight:650;color:var(--red)}
+    .message:empty{display:none}
+    .lower{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:18px;padding-top:11px}
+    .voucher-label{display:block;font-size:10.5px;color:var(--muted);margin-bottom:5px}
+    .voucher-line{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;min-height:34px}
+    .voucher-btn{min-height:34px;border:1px dashed var(--violet);background:var(--violet-tint);color:#3D2A99;border-radius:2px;padding:5px 10px;font-weight:700;font-size:12px}
+    .voucher-btn:hover{background:#E4DDF6}
+    .voucher-code{font-family:ui-monospace,Consolas,monospace;font-weight:700;font-size:12px;background:var(--ink);color:#fff;padding:5px 7px;border-radius:2px;letter-spacing:.03em}
+    .voucher-note{font-size:11.5px;color:var(--moss);font-weight:650}
+    .voucher-remove{border:0;background:transparent;color:var(--muted);text-decoration:underline;text-underline-offset:2px;font-size:11.5px;padding:4px 2px}
+    .voucher-remove:hover{color:var(--red)}
+    .receipt{border-top:1px solid var(--ink);padding-top:8px;font-variant-numeric:tabular-nums}
+    .receipt-lines{min-height:36px;margin-bottom:5px}
+    .receipt-line{display:flex;justify-content:space-between;gap:10px;font-size:11.5px;color:var(--muted);line-height:1.65}
+    .receipt-line .q{color:var(--ink);font-weight:650}
+    .receipt-line.empty{display:block;font-style:italic;color:#7A7E90;line-height:1.5}
+    .sum-row{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;line-height:1.6}
+    .sum-row .minus{color:var(--red)}
+    .sum-row.total{border-top:1px solid var(--rule);margin-top:4px;padding-top:5px;font-size:14px;font-weight:700}
+    .sum-row.total .amount{font-family:var(--display);font-size:23px;line-height:1;font-weight:400}
+    .version-note{margin:10px 0 0;color:#7A7E90;font-size:10.5px}
+    @media (max-width:480px){
+      .store{padding:12px 12px 16px}
+      .shop-name{font-size:22px}
+      .products{display:block;border-bottom:1px solid var(--rule);padding-bottom:5px}
+      .product{display:grid;grid-template-columns:62px minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:10px;row-gap:1px;align-items:center;padding:8px 0}
+      .product + .product{border-left:0;border-top:1px solid var(--rule);padding-left:0}
+      .product:last-child{padding-right:0}
+      .art{grid-row:1 / span 2;height:54px}
+      .art svg{width:46px;height:42px}
+      .product h3{grid-column:2;grid-row:1;margin:0;font-size:17px;align-self:end}
+      .price{grid-column:2;grid-row:2;align-self:start}
+      .add-btn{grid-column:3;grid-row:1 / span 2;margin:0;width:auto;min-width:62px;padding:5px 10px}
+      .qty-row{grid-column:3;grid-row:1 / span 2;margin:0;gap:4px}
+      .qty-btn{width:30px;height:30px}
+      .remove-btn{display:none}
+      .lower{grid-template-columns:1fr;gap:10px;padding-top:9px}
+      .voucher-label{margin-bottom:3px}
+      .receipt-lines{min-height:0}
+      .receipt-line{display:none}
+      .receipt-line:first-child{display:flex}
+    }
+    @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+  `;
+
+  const scriptLines = [
+    'var version = ' + JSON.stringify(version) + ';',
+    'var engine = (' + engineSource + ')(' + JSON.stringify(version) + ');',
+    'var root = document.getElementById("app");',
+    'var lastMessage = "";',
+    'function money(c){ return (c < 0 ? "-$" : "$") + (Math.abs(c) / 100).toFixed(2); }',
+    'function art(kind){',
+    '  if (kind === "journal") return \'<svg viewBox="0 0 96 84" aria-hidden="true"><rect x="25" y="8" width="48" height="67" rx="2" fill="#533AC4"/><rect x="31" y="5" width="42" height="67" rx="2" fill="#F7F8FA" stroke="#212438" stroke-width="1.5"/><path d="M38 17h27M38 23h18" stroke="#212438" stroke-width="1.3" stroke-linecap="square"/><rect x="46" y="34" width="20" height="16" fill="#EEEAF8" stroke="#533AC4" stroke-width="1.2"/><path d="M51 42h10" stroke="#533AC4" stroke-width="1.5"/><path d="M69 6h5v22l-2.5-4-2.5 4z" fill="#AA3029"/></svg>\';',
+    '  if (kind === "pen") return \'<svg viewBox="0 0 96 84" aria-hidden="true"><g transform="rotate(-34 48 42)"><rect x="38" y="9" width="17" height="57" rx="3" fill="#212438"/><rect x="45" y="9" width="3" height="58" fill="#F7F8FA" opacity=".25"/><path d="M38 66h17l-8.5 12z" fill="#176749"/><rect x="55" y="14" width="4" height="26" rx="2" fill="#533AC4"/><rect x="55" y="13" width="4" height="6" rx="1" fill="#AA3029"/><circle cx="46.5" cy="12" r="4" fill="#F7F8FA" stroke="#212438" stroke-width="1.5"/></g></svg>\';',
+    '  return \'<svg viewBox="0 0 96 84" aria-hidden="true"><path d="M22 30h52l-5 42H27z" fill="#DED7C8" stroke="#212438" stroke-width="1.6"/><path d="M22 30c4-13 15-20 26-20s22 7 26 20" fill="none" stroke="#212438" stroke-width="1.8"/><path d="M34 28c3-8 8-12 14-12s11 4 14 12" fill="none" stroke="#533AC4" stroke-width="1.4" stroke-dasharray="3 3"/><rect x="40" y="45" width="16" height="13" fill="#F7F8FA" stroke="#212438" stroke-width="1.2"/><path d="M44 51h8" stroke="#AA3029" stroke-width="1.8"/></svg>\';',
+    '}',
+    'function render(state, message){',
+    '  var items = state.items;',
+    '  var lines = items.filter(function(p){ return p.qty > 0; }).map(function(p){',
+    '    return \'<div class="receipt-line"><span class="q">\' + p.name + \' ×\' + p.qty + \'</span><span>\' + money(p.price * p.qty) + \'</span></div>\';',
+    '  }).join("");',
+    '  if (!lines) lines = \'<div class="receipt-line empty">Your cart is empty.</div>\';',
+    '  var cards = items.map(function(p){',
+    '    var action;',
+    '    if (p.qty === 0) {',
+    '      action = \'<button class="add-btn" type="button" data-testid="add-\' + p.id + \'" data-act="add" data-id="\' + p.id + \'" aria-label="Add \' + p.name + \'">Add</button>\';',
+    '    } else {',
+    '      action = \'<div class="qty-row"><button class="qty-btn" type="button" data-testid="decrement-\' + p.id + \'" data-act="decrement" data-id="\' + p.id + \'" aria-label="Decrease \' + p.name + \' quantity"\' + (p.qty <= 1 ? " disabled" : "") + \'>−</button><span class="qty-num" aria-label="Quantity">\' + p.qty + \'</span><button class="qty-btn" type="button" data-testid="increment-\' + p.id + \'" data-act="increment" data-id="\' + p.id + \'" aria-label="Increase \' + p.name + \' quantity">+</button><button class="remove-btn" type="button" data-testid="remove-\' + p.id + \'" data-act="remove" data-id="\' + p.id + \'" aria-label="Remove \' + p.name + \'">Remove</button></div>\';',
+    '    }',
+    '    return \'<article class="product"><div class="art">\' + art(p.id) + \'</div><h3>\' + p.name + \'</h3><div class="price">\' + money(p.price) + \'</div>\' + action + \'</article>\';',
+    '  }).join("");',
+    '  var voucherHtml;',
+    '  if (state.voucher === "SAVE10") {',
+    '    voucherHtml = \'<span class="voucher-code">SAVE10</span><span class="voucher-note">10% off the subtotal</span><button class="voucher-remove" type="button" data-testid="remove-save10" data-act="removeVoucher">Remove voucher</button>\';',
+    '  } else {',
+    '    voucherHtml = \'<button class="voucher-btn" type="button" data-testid="apply-save10" data-act="applyVoucher" data-code="SAVE10">Apply SAVE10</button>\';',
+    '  }',
+    '  root.innerHTML = \'<div class="store"><header class="store-head"><h1 class="shop-name">Field Supply</h1><span class="fixture-tag">Sample storefront · local fixture</span></header><div class="products">\' + cards + \'</div><p class="message" role="alert">\' + (message || "") + \'</p><div class="lower"><div class="voucher-box"><span class="voucher-label">Voucher</span><div class="voucher-line">\' + voucherHtml + \'</div></div><div class="receipt" aria-label="Order totals"><div class="receipt-lines">\' + lines + \'</div><div class="sum-row"><span>Subtotal</span><span data-testid="subtotal">\' + money(state.subtotal) + \'</span></div><div class="sum-row"><span>Voucher SAVE10</span><span class="minus" data-testid="discount">−\' + money(state.discount) + \'</span></div><div class="sum-row total"><span>Total</span><span class="amount" data-testid="total">\' + money(state.total) + \'</span></div></div></div><p class="version-note">Checkout \' + (version === "buggy" ? "v1.4.2" : "v1.4.3") + \' · prices in USD · illustration and products are sample data</p></div>\';',
+    '}',
+    'root.addEventListener("click", function (event) {',
+    '  var button = event.target.closest("button[data-act]");',
+    '  if (!button || button.disabled) return;',
+    '  var type = button.getAttribute("data-act");',
+    '  var action = { type: type };',
+    '  if (button.getAttribute("data-id")) action.productId = button.getAttribute("data-id");',
+    '  if (button.getAttribute("data-code")) action.code = button.getAttribute("data-code");',
+    '  var result = engine.apply(action);',
+    '  lastMessage = result.error || "";',
+    '  render(result.state, lastMessage);',
+    '  if (result.ok) parent.postMessage({ source: "cutline-fixture", type: "action", version: version, action: action, state: result.state }, "*");',
+    '});',
+    'window.addEventListener("message", function (event) {',
+    '  if (event.source !== parent) return;',
+    '  var data = event.data || {};',
+    '  if (data.source !== "cutline-host") return;',
+    '  var result;',
+    '  if (data.type === "reset") { result = { ok: true, error: null, state: engine.reset() }; lastMessage = ""; }',
+    '  else if (data.type === "restore") { result = { ok: true, error: null, state: engine.restore(data.state) }; lastMessage = ""; }',
+    '  else if (data.type === "action") { result = engine.apply(data.action); lastMessage = result.error || ""; }',
+    '  else return;',
+    '  render(result.state, lastMessage);',
+    '  parent.postMessage({ source: "cutline-fixture", type: "result", requestId: data.requestId, ok: result.ok, error: result.error, state: result.state, action: data.action || null }, "*");',
+    '});',
+    'render(engine.snapshot(), "");',
+    'parent.postMessage({ source: "cutline-fixture", type: "ready", version: version }, "*");'
+  ];
+
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Field Supply sample checkout</title><style>' + style + '</style></head><body><div id="app"></div><script>' + scriptLines.join('\n') + '<\/script></body></html>';
+}
+
+(function () {
+  'use strict';
+
+  const VERSION_LABELS = { buggy: 'Checkout v1.4.2', fixed: 'Checkout v1.4.3' };
+  const PRODUCT_IDS = ['journal', 'pen', 'pouch'];
+  const ACTION_TYPES = ['add', 'increment', 'decrement', 'remove', 'applyVoucher', 'removeVoucher'];
+  const STORE_KEY = 'cutline:v1';
+  const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const engine = createCartEngine('buggy');
+  const PRODUCT_NAMES = {};
+  engine.products.forEach(function (p) { PRODUCT_NAMES[p.id] = p.name; });
+
+  const el = {
+    body: document.body,
+    alert: document.getElementById('alert'),
+    recordBtn: document.getElementById('recordBtn'),
+    recordLabel: document.getElementById('recordLabel'),
+    transportMode: document.getElementById('transportMode'),
+    transportCaption: document.getElementById('transportCaption'),
+    startBtn: document.getElementById('startBtn'),
+    prevBtn: document.getElementById('prevBtn'),
+    replayBtn: document.getElementById('replayBtn'),
+    nextBtn: document.getElementById('nextBtn'),
+    endBtn: document.getElementById('endBtn'),
+    stepCounter: document.getElementById('stepCounter'),
+    stepLabel: document.getElementById('stepLabel'),
+    finding: document.getElementById('findingText'),
+    paneBuggy: document.getElementById('paneBuggy'),
+    paneFixed: document.getElementById('paneFixed'),
+    stateBuggy: document.getElementById('stateBuggy'),
+    stateFixed: document.getElementById('stateFixed'),
+    wrapBuggy: document.getElementById('wrapBuggy'),
+    wrapFixed: document.getElementById('wrapFixed'),
+    frameBuggy: document.getElementById('frameBuggy'),
+    frameFixed: document.getElementById('frameFixed'),
+    eventStrip: document.getElementById('eventStrip'),
+    detail: document.getElementById('detail'),
+    undoBtn: document.getElementById('undoBtn'),
+    importBtn: document.getElementById('importBtn'),
+    importInput: document.getElementById('importInput'),
+    exportSpecBtn: document.getElementById('exportSpecBtn'),
+    exportReportBtn: document.getElementById('exportReportBtn'),
+    showBuggyBtn: document.getElementById('showBuggyBtn'),
+    showFixedBtn: document.getElementById('showFixedBtn')
+  };
+
+  const app = {
+    mode: 'idle',       // idle | recording | replaying
+    recording: [],      // { id, action, target, expectedSubtotal, displayedTotal }
+    results: [],        // aligned with recording, or empty
+    selected: -1,
+    divergence: -1,
+    undoStack: [],
+    pendingCut: -1,
+    mobileView: 'buggy',
+    fault: ''
+  };
+
+  const frameReady = { buggy: false, fixed: false };
+  const pendingRequests = new Map();
+  let requestSeq = 0;
+
+  function delay(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
+  function money(cents) {
+    const sign = cents < 0 ? '−' : '';
+    return sign + '$' + (Math.abs(cents) / 100).toFixed(2);
+  }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function clone(value) { return JSON.parse(JSON.stringify(value)); }
+  function newId(index) { return 'a-' + pad(index + 1); }
+  function expectedTotal(state) {
+    const discount = state.voucher === 'SAVE10' ? Math.min(state.subtotal, Math.round(state.subtotal * 0.10)) : 0;
+    return state.subtotal - discount;
+  }
+  function shortAction(action) {
+    const name = PRODUCT_NAMES[action.productId] || 'item';
+    switch (action.type) {
+      case 'add': return 'Add ' + name;
+      case 'increment': return 'Increase ' + name + ' quantity';
+      case 'decrement': return 'Decrease ' + name + ' quantity';
+      case 'remove': return 'Remove ' + name;
+      case 'applyVoucher': return 'Apply SAVE10 voucher';
+      case 'removeVoucher': return 'Remove SAVE10 voucher';
+      default: return 'Unknown action';
+    }
+  }
+  function setAlert(message) {
+    if (message) { el.alert.textContent = message; el.alert.hidden = false; }
+    else { el.alert.textContent = ''; el.alert.hidden = true; }
+  }
+
+  /* ---------- Frames ---------- */
+
+  function frameFor(version) { return version === 'buggy' ? el.frameBuggy : el.frameFixed; }
+
+  function onFrameMessage(event) {
+    let version = null;
+    if (event.source === el.frameBuggy.contentWindow) version = 'buggy';
+    else if (event.source === el.frameFixed.contentWindow) version = 'fixed';
+    if (!version) return;
+    const data = event.data || {};
+    if (data.source !== 'cutline-fixture') return;
+    if (data.type === 'ready') {
+      frameReady[version] = true;
+      return;
+    }
+    if (data.type === 'action') {
+      if (version === 'buggy' && app.mode === 'recording' && data.action && data.state) {
+        captureAction(data.action, data.state);
+      }
+      return;
+    }
+    if (data.type === 'result') {
+      const pending = pendingRequests.get(data.requestId);
+      if (pending) {
+        pendingRequests.delete(data.requestId);
+        pending.resolve(data);
+      }
+    }
+  }
+
+  function sendToFrame(version, message) {
+    return new Promise(function (resolve, reject) {
+      const requestId = 'req-' + (++requestSeq);
+      const timer = setTimeout(function () {
+        if (pendingRequests.has(requestId)) {
+          pendingRequests.delete(requestId);
+          reject(new Error('The ' + VERSION_LABELS[version] + ' frame did not answer. Run replay again.'));
+        }
+      }, 2500);
+      pendingRequests.set(requestId, {
+        resolve: function (data) {
+          clearTimeout(timer);
+          resolve(data);
+        }
+      });
+      frameFor(version).contentWindow.postMessage(Object.assign({ source: 'cutline-host', requestId: requestId }, message), '*');
+    });
+  }
+
+  async function waitForFrames() {
+    for (let i = 0; i < 80; i++) {
+      if (frameReady.buggy && frameReady.fixed) return;
+      await delay(50);
+    }
+    throw new Error('The sample checkout frames did not finish loading. Reload this page.');
+  }
+
+  async function resetFrames() {
+    return Promise.all([
+      sendToFrame('buggy', { type: 'reset' }),
+      sendToFrame('fixed', { type: 'reset' })
+    ]);
+  }
+
+  async function syncFramesToSelected() {
+    if (app.selected >= 0 && app.results[app.selected]) {
+      const result = app.results[app.selected];
+      return Promise.all([
+        sendToFrame('buggy', { type: 'restore', state: result.buggy }),
+        sendToFrame('fixed', { type: 'restore', state: result.fixed })
+      ]);
+    }
+    return resetFrames();
+  }
+
+  /* ---------- Pure probe for pruning ---------- */
+
+  function simulate(version, entries) {
+    const probe = createCartEngine(version);
+    probe.reset();
+    return entries.map(function (entry) {
+      const res = probe.apply(entry.action);
+      const expected = expectedTotal(res.state);
+      return {
+        ok: res.ok, error: res.error, state: res.state,
+        expected: expected, holds: res.ok && res.state.total === expected
+      };
+    });
+  }
+
+  function resultFailed(result) {
+    return Boolean(result) && (Boolean(result.error) || result.buggyTotal !== result.expected || result.fixedTotal !== result.expected);
+  }
+
+  /* ---------- Capture ---------- */
+
+  function captureAction(action, state) {
+    if (app.mode !== 'recording') return;
+    if (!isValidAction(action)) {
+      setAlert('The storefront sent an action outside this sample fixture. It was not recorded.');
+      return;
+    }
+    const index = app.recording.length;
+    const entry = {
+      id: newId(index),
+      action: clone(action),
+      target: shortAction(action),
+      expectedSubtotal: state.subtotal,
+      displayedTotal: state.total
+    };
+    app.recording.push(entry);
+    app.results = [];
+    app.divergence = -1;
+    app.selected = index;
+    app.fault = '';
+    setAlert('');
+    renderAll(false);
+    saveState();
+  }
+
+  function isValidAction(action) {
+    if (!action || typeof action !== 'object' || !ACTION_TYPES.includes(action.type)) return false;
+    if (['add', 'increment', 'decrement', 'remove'].includes(action.type)) {
+      return PRODUCT_IDS.includes(action.productId);
+    }
+    if (action.type === 'applyVoucher') return action.code === 'SAVE10';
+    return true;
+  }
+
+  async function startRecording() {
+    if (app.mode === 'replaying') return;
+    if (app.mode === 'recording') { await stopRecording(); return; }
+    try {
+      await waitForFrames();
+      app.recording = [];
+      app.results = [];
+      app.selected = -1;
+      app.divergence = -1;
+      app.undoStack = [];
+      app.pendingCut = -1;
+      app.fault = '';
+      setAlert('');
+      await resetFrames();
+      app.mode = 'recording';
+      renderAll(false);
+      saveState();
+    } catch (error) {
+      app.fault = error.message;
+      app.mode = 'idle';
+      renderAll(false);
+    }
+  }
+
+  async function stopRecording() {
+    if (app.mode !== 'recording') return;
+    if (app.recording.length === 0) {
+      app.mode = 'idle';
+      await resetFrames().catch(function () {});
+      renderAll(false);
+      saveState();
+      return;
+    }
+    app.mode = 'idle';
+    await runReplay(true);
+  }
+
+  /* ---------- Replay ---------- */
+
+  async function runReplay(animate) {
+    if (app.mode === 'recording' || app.mode === 'replaying') return;
+    if (app.recording.length === 0) return;
+    app.mode = 'replaying';
+    app.results = [];
+    app.divergence = -1;
+    app.selected = 0;
+    app.pendingCut = -1;
+    app.fault = '';
+    renderAll(false);
+    try {
+      await waitForFrames();
+      await resetFrames();
+      const count = app.recording.length;
+      for (let i = 0; i < count; i++) {
+        app.selected = i;
+        if (animate && i > 0 && !prefersReduced) await delay(300);
+        const entry = app.recording[i];
+        renderAll(false);
+        const replies = await Promise.all([
+          sendToFrame('buggy', { type: 'action', action: entry.action }),
+          sendToFrame('fixed', { type: 'action', action: entry.action })
+        ]);
+        const b = replies[0];
+        const f = replies[1];
+        const expected = expectedTotal(b.state);
+        const buggyHolds = b.ok && b.state.total === expected;
+        const fixedHolds = f.ok && f.state.total === expected;
+        const error = b.error || f.error || (b.ok !== f.ok ? 'The two builds stopped at different points.' : '');
+        app.results[i] = {
+          id: entry.id,
+          target: entry.target,
+          expected: expected,
+          buggy: b.state,
+          fixed: f.state,
+          buggyTotal: b.state.total,
+          fixedTotal: f.state.total,
+          buggyHolds: buggyHolds,
+          fixedHolds: fixedHolds,
+          error: error || ''
+        };
+        if (app.divergence === -1 && (!buggyHolds || !fixedHolds)) app.divergence = i;
+        renderAll(false);
+      }
+      if (animate && !prefersReduced) await delay(220);
+      app.selected = app.divergence >= 0 ? app.divergence : count - 1;
+      app.mode = 'idle';
+      await syncFramesToSelected();
+      renderAll(true);
+      saveState();
+    } catch (error) {
+      app.mode = 'idle';
+      app.fault = error.message || 'Replay stopped before it finished. Run replay again.';
+      renderAll(false);
+      saveState();
+    }
+  }
+
+  /* ---------- Selection ---------- */
+
+  async function selectEvent(index, moveFrames) {
+    if (app.mode === 'replaying') return;
+    const count = app.recording.length;
+    if (count === 0) return;
+    app.selected = Math.max(0, Math.min(count - 1, index));
+    app.pendingCut = -1;
+    if (app.mode === 'recording') {
+      // While recording the live frame always shows the newest action.
+      app.selected = count - 1;
+    }
+    renderAll(true);
+    if (app.mode === 'idle' && (moveFrames || app.results.length)) {
+      try { await syncFramesToSelected(); } catch (error) { app.fault = error.message; renderFinding(); }
+    }
+    saveState();
+  }
+
+  /* ---------- Pruning ---------- */
+
+  function cutWarningFor(index) {
+    const remaining = app.recording.filter(function (_, i) { return i !== index; }).map(function (entry, i) {
+      return Object.assign({}, entry, { id: newId(i) });
+    });
+    const probe = simulate('buggy', remaining);
+    const broken = probe.find(function (step) { return !step.ok; });
+    const reproduces = probe.some(function (step) { return !step.holds; });
+    let message = '';
+    if (broken) {
+      message = 'Removing step ' + (index + 1) + ' makes a later action fail: ' + broken.error + ' Cut it anyway?';
+    } else if (app.divergence >= 0 && !reproduces) {
+      message = 'Removing step ' + (index + 1) + ' drops the last price mismatch. Both builds would agree on the remaining steps. Cut it anyway?';
+    }
+    return message;
+  }
+
+  async function requestCut(index) {
+    if (app.mode !== 'idle' || !app.recording[index]) return;
+    setAlert('');
+    if (app.pendingCut !== index) {
+      const warning = cutWarningFor(index);
+      if (warning) {
+        app.pendingCut = index;
+        setAlert(warning);
+        renderDetail();
+        return;
+      }
+    }
+    await commitCut(index);
+  }
+
+  async function commitCut(index) {
+    const countBefore = app.recording.length;
+    app.undoStack.push({
+      recording: clone(app.recording),
+      results: clone(app.results),
+      selected: app.selected,
+      divergence: app.divergence
+    });
+    if (app.undoStack.length > 8) app.undoStack.shift();
+    app.recording.splice(index, 1);
+    app.recording.forEach(function (entry, i) { entry.id = newId(i); });
+    app.results = [];
+    app.divergence = -1;
+    app.pendingCut = -1;
+    setAlert('');
+    if (app.recording.length === 0) {
+      app.selected = -1;
+      await resetFrames().catch(function () {});
+      renderAll(false);
+      saveState();
+      return;
+    }
+    app.selected = Math.min(index, app.recording.length - 1);
+    try {
+      await resetFrames();
+      await runReplay(countBefore > 0);
+    } catch (error) {
+      app.fault = error.message;
+      renderAll(false);
+    }
+  }
+
+  async function undoCut() {
+    if (app.mode !== 'idle' || app.undoStack.length === 0) return;
+    const previous = app.undoStack.pop();
+    app.recording = previous.recording;
+    app.results = previous.results;
+    app.selected = previous.selected;
+    app.divergence = previous.divergence;
+    app.pendingCut = -1;
+    app.fault = '';
+    setAlert('');
+    renderAll(true);
+    try { await syncFramesToSelected(); } catch (error) { app.fault = error.message; renderFinding(); }
+    saveState();
+  }
+
+  /* ---------- Import validation ---------- */
+
+  function isPlainObject(value) {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  function validateRecording(data) {
+    const errors = [];
+    const fail = function (message) { if (errors.length < 8) errors.push(message); };
+    if (!isPlainObject(data)) return { ok: false, errors: ['The file must contain one JSON object.'] };
+    const rootKeys = ['schema', 'fixture', 'createdAt', 'actions', 'captured'];
+    Object.keys(data).forEach(function (key) {
+      if (!rootKeys.includes(key)) fail('Unexpected top-level field "' + key + '".');
+    });
+    if (data.schema !== 'cutline.recording/v1') fail('schema must be "cutline.recording/v1".');
+    if (data.fixture !== 'cutline-demo-store') fail('fixture must be "cutline-demo-store".');
+    if (data.createdAt !== undefined && (typeof data.createdAt !== 'string' || data.createdAt.length > 40)) {
+      fail('createdAt must be a short text date.');
+    }
+    if (!Array.isArray(data.actions)) {
+      fail('actions must be an array.');
+      return { ok: false, errors: errors };
+    }
+    if (data.actions.length < 1) fail('Add at least one action.');
+    if (data.actions.length > 40) fail('A recording can contain at most 40 actions.');
+
+    const ids = [];
+    data.actions.forEach(function (action, i) {
+      const where = 'Action ' + (i + 1) + ': ';
+      if (!isPlainObject(action)) { fail(where + 'must be an object.'); return; }
+      if (typeof action.id !== 'string' || !/^a-[0-9]{2,3}$/.test(action.id)) fail(where + 'id must look like "a-01".');
+      if (ids.includes(action.id)) fail(where + 'id is repeated.');
+      ids.push(action.id);
+      if (!ACTION_TYPES.includes(action.type)) {
+        fail(where + 'type is not a supported sample action.');
+        return;
+      }
+      const allowed = action.type === 'applyVoucher' ? ['id', 'type', 'code']
+        : ['add', 'increment', 'decrement', 'remove'].includes(action.type) ? ['id', 'type', 'productId']
+        : ['id', 'type'];
+      Object.keys(action).forEach(function (key) {
+        if (!allowed.includes(key)) fail(where + 'unexpected field "' + key + '".');
+      });
+      if (['add', 'increment', 'decrement', 'remove'].includes(action.type) && !PRODUCT_IDS.includes(action.productId)) {
+        fail(where + 'productId must be journal, pen or pouch.');
+      }
+      if (action.type === 'applyVoucher' && action.code !== 'SAVE10') fail(where + 'only voucher SAVE10 is accepted.');
+    });
+
+    if (data.captured !== undefined) {
+      if (!Array.isArray(data.captured)) fail('captured must be an array when present.');
+      else {
+        if (data.captured.length !== data.actions.length) fail('captured must have one entry per action.');
+        data.captured.forEach(function (entry, i) {
+          const where = 'Captured entry ' + (i + 1) + ': ';
+          if (!isPlainObject(entry)) { fail(where + 'must be an object.'); return; }
+          const allowed = ['id', 'target', 'expectedSubtotal', 'displayedTotal'];
+          Object.keys(entry).forEach(function (key) {
+            if (!allowed.includes(key)) fail(where + 'unexpected field "' + key + '".');
+          });
+          if (typeof entry.id !== 'string' || entry.id !== (data.actions[i] && data.actions[i].id)) fail(where + 'id must match its action.');
+          if (typeof entry.target !== 'string' || entry.target.length < 1 || entry.target.length > 80) fail(where + 'target must be 1 to 80 characters of plain text.');
+          ['expectedSubtotal', 'displayedTotal'].forEach(function (field) {
+            const value = entry[field];
+            if (!Number.isInteger(value) || value < 0 || value > 99999999) fail(where + field + ' must be a non-negative integer in cents.');
+          });
+        });
+      }
+    }
+    if (errors.length) return { ok: false, errors: errors };
+    return {
+      ok: true,
+      actions: data.actions.map(function (action) {
+        if (action.type === 'applyVoucher') return { id: action.id, type: action.type, code: 'SAVE10' };
+        if (['add', 'increment', 'decrement', 'remove'].includes(action.type)) return { id: action.id, type: action.type, productId: action.productId };
+        return { id: action.id, type: action.type };
+      })
+    };
+  }
+
+  async function importFile(file) {
+    setAlert('');
+    if (!file) return;
+    if (file.size > 200000) {
+      setAlert('Import rejected: the file is larger than 200 KB. Import a Replay recording JSON export.');
+      return;
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(await file.text());
+    } catch (error) {
+      setAlert('Import rejected: the file is not valid JSON. Check for a missing bracket or comma, then choose the file again.');
+      return;
+    }
+    const check = validateRecording(parsed);
+    if (!check.ok) {
+      setAlert('Import rejected. ' + check.errors.slice(0, 2).join(' '));
+      return;
+    }
+    if (app.mode !== 'idle') return;
+    app.recording = check.actions.map(function (action, i) {
+      return {
+        id: newId(i),
+        action: clone(action),
+        target: shortAction(action),
+        expectedSubtotal: 0,
+        displayedTotal: 0
+      };
+    });
+    app.results = [];
+    app.divergence = -1;
+    app.selected = 0;
+    app.undoStack = [];
+    app.pendingCut = -1;
+    app.fault = '';
+    setAlert('');
+    renderAll(false);
+    await runReplay(true);
+  }
+
+  /* ---------- Exports ---------- */
+
+  function exportReady() {
+    return app.mode === 'idle' && app.recording.length > 0 && app.results.length === app.recording.length && app.results.every(function (result) { return Boolean(result) && !result.error; });
+  }
+
+  function selectorFor(action) {
+    switch (action.type) {
+      case 'applyVoucher': return '[data-testid="apply-save10"]';
+      case 'removeVoucher': return '[data-testid="remove-save10"]';
+      default: return '[data-testid="' + action.type + '-' + action.productId + '"]';
+    }
+  }
+
+  function buildPlaywrightSpec() {
+    if (!exportReady()) return '';
+    const actions = app.recording.map(function (entry) {
+      return '  await page.locator(' + JSON.stringify(selectorFor(entry.action)) + ').click();';
+    }).join('\n');
+    const finalResult = app.results[app.recording.length - 1];
+    const expected = finalResult.expected;
+    const buggyTotal = finalResult.buggyTotal;
+    const reproduces = app.divergence >= 0 && buggyTotal !== expected && !finalResult.error;
+    const name = reproduces
+      ? 'SAVE10 stale discount: reproduce on v1.4.2 and verify v1.4.3'
+      : 'SAVE10 price invariant: both builds match';
+
+    return [
+      '// Generated by Replay from a validated local recording. No customer data is included.',
+      '// Requires @playwright/test and the companion fixture in tests/fixtures/storefront.html.',
+      '// Serve the repository root on http://127.0.0.1:4173, then run:',
+      '//   npx playwright test tests/cutline-recording.spec.js',
+      "import { test, expect } from '@playwright/test';",
+      '',
+      "const FIXTURE = process.env.CUTLINE_FIXTURE_URL || 'http://127.0.0.1:4173/tests/fixtures/storefront.html';",
+      'const RECORDED_BUGGY_TOTAL = ' + buggyTotal + ';',
+      'const EXPECTED_FINAL_TOTAL = ' + expected + ';',
+      'const RECORDING_REPRODUCES = ' + (reproduces ? 'true' : 'false') + ';',
+      '',
+      'async function readTotal(page) {',
+      "  const text = await page.locator('[data-testid=\"total\"]').textContent();",
+      "  return Math.round(Number(String(text).replace(/[^0-9.-]/g, '')) * 100);",
+      '}',
+      '',
+      'async function runRecordedActions(page) {',
+      actions,
+      '}',
+      '',
+      "test('" + name + "', async ({ page }) => {",
+      "  await page.goto(FIXTURE + '?version=buggy');",
+      '  await runRecordedActions(page);',
+      "  const subtotal = Number(await page.locator('#state').getAttribute('data-subtotal'));",
+      "  const voucher = await page.locator('#state').getAttribute('data-voucher');",
+      "  const invariant = subtotal - (voucher === 'SAVE10' ? Math.round(subtotal * 0.10) : 0);",
+      '  const buggyTotal = await readTotal(page);',
+      '  expect(buggyTotal).toBe(RECORDED_BUGGY_TOTAL);',
+      '  if (RECORDING_REPRODUCES) {',
+      '    expect(invariant).toBe(EXPECTED_FINAL_TOTAL);',
+      '    expect(buggyTotal).not.toBe(invariant);',
+      '  } else {',
+      '    expect(buggyTotal).toBe(invariant);',
+      '  }',
+      '});',
+      '',
+      "test('v1.4.3 corrected build keeps the discount tied to the current subtotal', async ({ page }) => {",
+      "  await page.goto(FIXTURE + '?version=fixed');",
+      '  await runRecordedActions(page);',
+      "  const subtotal = Number(await page.locator('#state').getAttribute('data-subtotal'));",
+      "  const voucher = await page.locator('#state').getAttribute('data-voucher');",
+      "  const invariant = subtotal - (voucher === 'SAVE10' ? Math.round(subtotal * 0.10) : 0);",
+      '  const fixedTotal = await readTotal(page);',
+      '  expect(fixedTotal).toBe(invariant);',
+      '  expect(invariant).toBe(EXPECTED_FINAL_TOTAL);',
+      '});',
+      ''
+    ].join('\n');
+  }
+
+  function buildReport() {
+    if (!exportReady()) return '';
+    const n = app.recording.length;
+    const first = app.divergence >= 0 ? app.results[app.divergence] : null;
+    const lines = [];
+    lines.push('# Checkout price invariant report');
+    lines.push('');
+    lines.push('Generated by Replay from the local sample storefront (`cutline-demo-store`). This report contains fixture data only. It has no names, passwords, payment details, authentication state, free text, or personal data.');
+    lines.push('');
+    lines.push('## Outcome');
+    lines.push('');
+    if (first) {
+      if (first.error) {
+        lines.push('- First divergence: step ' + (app.divergence + 1) + ', ' + first.target + '. Replay stopped: ' + first.error);
+      } else {
+        const failed = [];
+        if (!first.buggyHolds) failed.push('Checkout v1.4.2 showed ' + money(first.buggyTotal));
+        if (!first.fixedHolds) failed.push('Checkout v1.4.3 showed ' + money(first.fixedTotal));
+        lines.push('- First divergence: step ' + (app.divergence + 1) + ', ' + first.target + '. Invariant expected ' + money(first.expected) + '; ' + failed.join('; ') + '.');
+      }
+      lines.push('- Steps replayed: ' + n + '. The first failing step is marked in the action strip.');
+    } else {
+      lines.push('- No divergence. Both Checkout v1.4.2 and Checkout v1.4.3 matched the invariant on all ' + n + ' steps.');
+      lines.push('- The current sequence does not reproduce a stale-discount mismatch.');
+    }
+    lines.push('');
+    lines.push('## Price invariant');
+    lines.push('');
+    lines.push('`total = subtotal − 10% of current subtotal`, with the discount rounded to the nearest cent. `SAVE10` is the only voucher. Totals are stored as integer cents.');
+    lines.push('');
+    lines.push('## Recorded steps');
+    lines.push('');
+    lines.push('| Step | Action ID | Semantic target | Subtotal | Expected total | v1.4.2 total | v1.4.3 total | Invariant |');
+    lines.push('| --- | --- | --- | ---: | ---: | ---: | ---: | --- |');
+    app.results.forEach(function (result, i) {
+      const holds = !resultFailed(result);
+      const bugTotal = result.error && !result.buggyHolds ? 'stopped' : money(result.buggyTotal);
+      const fixTotal = result.error && !result.fixedHolds ? 'stopped' : money(result.fixedTotal);
+      lines.push('| ' + (i + 1) + ' | ' + result.id + ' | ' + result.target + ' | ' + money(result.buggy.subtotal) + ' | ' + money(result.expected) + ' | ' + bugTotal + ' | ' + fixTotal + ' | ' + (holds ? 'holds' : 'fails') + ' |');
+    });
+    lines.push('');
+    lines.push('## Minimal sequence');
+    lines.push('');
+    app.recording.forEach(function (entry, i) {
+      lines.push((i + 1) + '. ' + entry.target + ' (`' + entry.action.type + (entry.action.productId ? ' ' + entry.action.productId : '') + '`).');
+    });
+    lines.push('');
+    lines.push('## Evidence and privacy');
+    lines.push('');
+    lines.push('- Recorded from the local sample storefront in a sandboxed frame. The fixture is sample data, not a customer checkout.');
+    lines.push('- The recording keeps only action type, product identifier, voucher code, order, semantic target, subtotal and displayed total.');
+    lines.push('- The workbench never captures typing, clipboard contents, cookies, credentials, or payment fields.');
+    lines.push('- Imported recordings are validated against the fixed schema and are never executed as code.');
+    lines.push('');
+    lines.push('## Verify the fix');
+    lines.push('');
+    lines.push('1. Run the exported Playwright spec against the companion fixture: `npx playwright test tests/cutline-recording.spec.js`.');
+    lines.push('2. Confirm the buggy-build test reproduces the stale total and the corrected-build test matches the invariant.');
+    lines.push('3. Replace the fixture URL and selectors with your own checkout before using this test on a real page.');
+    lines.push('');
+    return lines.join('\n');
+  }
+
+  function download(filename, text, mime) {
+    const blob = new Blob([text], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.style.display = 'none';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1200);
+  }
+
+  /* ---------- Rendering ---------- */
+
+  function findingState() {
+    if (app.fault) return { text: app.fault, tone: 'fail' };
+    if (app.mode === 'recording') {
+      return {
+        text: app.recording.length === 0
+          ? 'Recording. Add an item, then add a second item, apply SAVE10 and change a quantity or remove an item.'
+          : 'Recording step ' + app.recording.length + '. Keep going, or choose Stop recording to replay both builds.',
+        tone: ''
+      };
+    }
+    if (app.mode === 'replaying') return { text: 'Replaying the recorded actions on both builds.', tone: '' };
+    if (app.recording.length === 0) {
+      return { text: 'No actions recorded. Start recording, then use the left sample checkout.', tone: '' };
+    }
+    if (!app.results.length) {
+      return { text: app.recording.length + ' actions recorded. Run replay to check both builds against the price invariant.', tone: '' };
+    }
+    if (app.divergence >= 0) {
+      const result = app.results[app.divergence];
+      const step = app.divergence + 1;
+      if (!result) return { text: 'Replay is incomplete. Run replay again.', tone: '' };
+      if (result.error) {
+        return { text: 'Step ' + step + ', ' + result.target + ', stopped: ' + result.error + ' Both builds must complete the same sequence.', tone: 'fail' };
+      }
+      const parts = [];
+      if (!result.buggyHolds) parts.push('Checkout v1.4.2 showed ' + money(result.buggyTotal));
+      if (!result.fixedHolds) parts.push('Checkout v1.4.3 showed ' + money(result.fixedTotal));
+      return {
+        text: 'Step ' + step + ', ' + result.target + ', fails the invariant: expected ' + money(result.expected) + '; ' + parts.join('; ') + '.',
+        tone: 'fail'
+      };
+    }
+    return {
+      text: 'No divergence. Both builds matched the invariant on all ' + app.recording.length + ' steps.',
+      tone: 'pass'
+    };
+  }
+
+  function renderFinding() {
+    const info = findingState();
+    el.finding.textContent = info.text;
+    el.finding.className = 'finding' + (info.tone ? ' ' + info.tone : '');
+  }
+
+  function eventHasFailure(index) {
+    const result = app.results[index];
+    if (!result) return false;
+    return resultFailed(result);
+  }
+
+  function renderEvents(center) {
+    el.eventStrip.replaceChildren();
+    const count = app.recording.length;
+    if (count === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-strip';
+      empty.textContent = app.mode === 'recording'
+        ? 'Recording. The first checkout action will appear here.'
+        : 'No actions yet. The strip fills as you use the recorded checkout.';
+      el.eventStrip.appendChild(empty);
+      return;
+    }
+    app.recording.forEach(function (entry, index) {
+      const result = app.results[index];
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'event';
+      button.dataset.index = String(index);
+      button.setAttribute('aria-pressed', index === app.selected ? 'true' : 'false');
+      const failed = eventHasFailure(index);
+      if (failed) {
+        button.classList.add('event-failed');
+        if (index === app.divergence) button.classList.add('is-first-fail');
+      }
+      if (!result && app.mode === 'replaying') button.classList.add('is-pending');
+
+      const order = document.createElement('span');
+      order.className = 'event-order';
+      order.textContent = pad(index + 1);
+
+      const target = document.createElement('span');
+      target.className = 'event-target';
+      target.textContent = entry.target;
+
+      const moneyRow = document.createElement('span');
+      moneyRow.className = 'event-money';
+      const exp = document.createElement('span');
+      const seen = document.createElement('span');
+      seen.className = 'seen';
+      if (result) {
+        exp.textContent = 'Exp ' + money(result.expected);
+        if (result.error) {
+          seen.textContent = 'Stopped';
+        } else {
+          const shownTotal = index === app.divergence && !result.buggyHolds ? result.buggyTotal : result.buggyTotal;
+          seen.textContent = 'v1.4.2 ' + money(shownTotal);
+        }
+      } else {
+        exp.textContent = 'Exp ' + money(entry.expectedSubtotal);
+        seen.textContent = 'v1.4.2 ' + money(entry.displayedTotal);
+      }
+      moneyRow.appendChild(exp);
+      moneyRow.appendChild(seen);
+
+      button.appendChild(order);
+      button.appendChild(target);
+      button.appendChild(moneyRow);
+      if (failed) {
+        const tick = document.createElement('span');
+        tick.className = 'event-tick';
+        tick.setAttribute('aria-hidden', 'true');
+        button.appendChild(tick);
+      }
+      let label = 'Step ' + (index + 1) + '. ' + entry.target + '. ';
+      if (result) {
+        label += result.error ? 'Action stopped: ' + result.error + ' ' : 'Invariant ' + (failed ? 'fails' : 'holds') + '. ';
+        label += 'Expected total ' + money(result.expected) + '. Checkout v1.4.2 total ' + money(result.buggyTotal) + '. Checkout v1.4.3 total ' + money(result.fixedTotal) + '.';
+      } else {
+        label += 'Expected subtotal ' + money(entry.expectedSubtotal) + '. Displayed total ' + money(entry.displayedTotal) + '.';
+      }
+      button.setAttribute('aria-label', label);
+      button.addEventListener('click', function () { selectEvent(index, true); });
+      button.addEventListener('keydown', function (event) {
+        if (event.key === 'ArrowLeft') { event.preventDefault(); selectEvent(index - 1, true); focusEvent(index - 1); }
+        if (event.key === 'ArrowRight') { event.preventDefault(); selectEvent(index + 1, true); focusEvent(index + 1); }
+        if (event.key === 'Home') { event.preventDefault(); selectEvent(0, true); focusEvent(0); }
+        if (event.key === 'End') { event.preventDefault(); selectEvent(count - 1, true); focusEvent(count - 1); }
+      });
+      el.eventStrip.appendChild(button);
+    });
+    if (center) centerSelectedEvent();
+  }
+
+  function focusEvent(index) {
+    requestAnimationFrame(function () {
+      const node = el.eventStrip.querySelector('[data-index="' + index + '"]');
+      if (node) node.focus({ preventScroll: true });
+    });
+  }
+
+  function centerSelectedEvent() {
+    requestAnimationFrame(function () {
+      const node = el.eventStrip.querySelector('[data-index="' + app.selected + '"]');
+      if (!node) return;
+      node.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', inline: 'center', block: 'nearest' });
+    });
+  }
+
+  function renderDetail() {
+    el.detail.replaceChildren();
+    const count = app.recording.length;
+    if (count === 0 || app.selected < 0) {
+      const empty = document.createElement('p');
+      empty.className = 'detail-empty';
+      empty.textContent = app.mode === 'recording'
+        ? 'The newest action is selected automatically. Stop recording when the cart shows the wrong total.'
+        : 'Select a step to see the exact expected and displayed amounts.';
+      el.detail.appendChild(empty);
+      return;
+    }
+    const index = app.selected;
+    const entry = app.recording[index];
+    const result = app.results[index];
+    const copy = document.createElement('div');
+    copy.className = 'detail-copy';
+    const headline = document.createElement('p');
+    headline.className = 'detail-headline';
+    headline.textContent = 'Step ' + (index + 1) + ' of ' + count + ' · ' + entry.target;
+    copy.appendChild(headline);
+
+    const numbers = document.createElement('p');
+    numbers.className = 'detail-numbers';
+    if (result) {
+      if (result.error) {
+        const bad = document.createElement('span');
+        bad.className = 'bad';
+        bad.textContent = 'Stopped: ' + result.error;
+        numbers.appendChild(bad);
+        numbers.appendChild(document.createTextNode(' Subtotal ' + money(result.buggy.subtotal) + '.'));
+      } else {
+        const exp = document.createElement('span');
+        exp.className = 'exp';
+        exp.textContent = 'Expected ' + money(result.expected);
+        numbers.appendChild(exp);
+        numbers.appendChild(document.createTextNode(' (subtotal ' + money(result.buggy.subtotal) + '). '));
+
+        const bug = document.createElement('span');
+        bug.className = result.buggyHolds ? 'good' : 'bad';
+        bug.textContent = 'v1.4.2 ' + money(result.buggyTotal);
+        numbers.appendChild(bug);
+
+        numbers.appendChild(document.createTextNode(' · '));
+
+        const fix = document.createElement('span');
+        fix.className = result.fixedHolds ? 'good' : 'bad';
+        fix.textContent = 'v1.4.3 ' + money(result.fixedTotal);
+        numbers.appendChild(fix);
+        numbers.appendChild(document.createTextNode('.'));
+      }
+    } else {
+      const exp = document.createElement('span');
+      exp.className = 'exp';
+      exp.textContent = 'Expected subtotal ' + money(entry.expectedSubtotal);
+      numbers.appendChild(exp);
+      numbers.appendChild(document.createTextNode('. Displayed total ' + money(entry.displayedTotal) + '. Replay has not compared this step yet.'));
+    }
+    copy.appendChild(numbers);
+    el.detail.appendChild(copy);
+
+    const cut = document.createElement('button');
+    cut.type = 'button';
+    cut.className = 'cut-btn' + (app.pendingCut === index ? ' confirm' : '');
+    cut.textContent = app.pendingCut === index ? 'Cut it anyway' : 'Remove step';
+    cut.disabled = app.mode !== 'idle' || app.results.length !== count;
+    cut.title = cut.disabled
+      ? (app.mode === 'recording' ? 'Stop recording before removing a step.' : 'Run replay before removing a step.')
+      : 'Remove this action from the recording and replay the shorter sequence';
+    cut.addEventListener('click', function () { requestCut(index); });
+    el.detail.appendChild(cut);
+  }
+
+  function renderTransport() {
+    el.body.dataset.mode = app.mode;
+    el.recordBtn.setAttribute('aria-pressed', app.mode === 'recording' ? 'true' : 'false');
+    el.recordLabel.textContent = app.mode === 'recording' ? 'Stop recording' : 'Start recording';
+    el.recordBtn.disabled = app.mode === 'replaying' || !frameReady.buggy || !frameReady.fixed;
+    el.transportMode.textContent = app.mode === 'recording' ? 'Recording' : app.mode === 'replaying' ? 'Replaying' : 'Idle';
+    el.transportCaption.textContent = app.mode === 'recording'
+      ? 'Use the left checkout. Stop when the wrong total is visible.'
+      : app.mode === 'replaying'
+        ? 'Running the same actions on v1.4.2 and v1.4.3.'
+        : 'Use the checkout frame, then stop and replay.';
+
+    const count = app.recording.length;
+    const selected = Math.max(-1, app.selected);
+    el.stepCounter.textContent = 'STEP ' + pad(selected + 1 > 0 ? selected + 1 : 0) + ' / ' + pad(count);
+    let label = 'No actions captured';
+    if (count) {
+      if (app.mode === 'recording') label = 'Recording';
+      else if (app.mode === 'replaying') label = 'Replaying';
+      else label = app.selected === app.divergence && app.divergence >= 0 ? 'First mismatch' : 'Selected step';
+    }
+    el.stepLabel.textContent = label;
+
+    const idle = app.mode === 'idle';
+    el.startBtn.disabled = !idle || count === 0 || app.selected <= 0;
+    el.prevBtn.disabled = !idle || count === 0 || app.selected <= 0;
+    el.nextBtn.disabled = !idle || count === 0 || app.selected >= count - 1;
+    el.endBtn.disabled = !idle || count === 0 || app.selected >= count - 1;
+    el.replayBtn.disabled = !idle || count === 0;
+    el.replayBtn.textContent = app.mode === 'replaying' ? 'Replaying…' : 'Run replay';
+
+    const ready = exportReady();
+    el.exportSpecBtn.disabled = !ready;
+    el.exportReportBtn.disabled = !ready;
+    el.importBtn.disabled = !idle;
+    el.undoBtn.disabled = !idle || app.undoStack.length === 0;
+  }
+
+  function renderFramesChrome() {
+    el.paneBuggy.classList.toggle('recording', app.mode === 'recording');
+    el.paneBuggy.classList.toggle('replaying', app.mode === 'replaying');
+    el.paneFixed.classList.toggle('replaying', app.mode === 'replaying');
+    el.paneFixed.classList.toggle('recording', false);
+
+    el.wrapBuggy.classList.toggle('is-locked', app.mode === 'replaying');
+    el.wrapFixed.classList.toggle('is-locked', app.mode === 'recording' || app.mode === 'replaying');
+    el.wrapFixed.classList.toggle('is-waiting', app.mode === 'recording');
+
+    el.stateBuggy.textContent = app.mode === 'recording' ? 'Recording here' : app.mode === 'replaying' ? 'Replaying' : 'Open build';
+    el.stateFixed.textContent = app.mode === 'recording' ? 'Waiting for replay' : app.mode === 'replaying' ? 'Replaying' : 'Replay build';
+
+    const buggyVisible = app.mobileView === 'buggy';
+    el.paneBuggy.classList.toggle('is-mobile-visible', buggyVisible);
+    el.paneFixed.classList.toggle('is-mobile-visible', !buggyVisible);
+    el.showBuggyBtn.setAttribute('aria-pressed', buggyVisible ? 'true' : 'false');
+    el.showFixedBtn.setAttribute('aria-pressed', buggyVisible ? 'false' : 'true');
+  }
+
+  function renderAll(center) {
+    renderFinding();
+    renderEvents(center);
+    renderDetail();
+    renderTransport();
+    renderFramesChrome();
+  }
+
+  /* ---------- Persistence ---------- */
+
+  function saveState() {
+    if (app.mode === 'replaying') return;
+    try {
+      const payload = {
+        version: 1,
+        recording: app.recording,
+        results: app.results,
+        selected: app.mode === 'idle' ? app.selected : -1,
+        divergence: app.divergence,
+        undoStack: app.undoStack
+      };
+      localStorage.setItem(STORE_KEY, JSON.stringify(payload));
+    } catch (error) { /* Storage can be unavailable in private contexts; the app stays usable. */ }
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return;
+      const payload = JSON.parse(raw);
+      if (!payload || payload.version !== 1 || !Array.isArray(payload.recording)) return;
+      const replayable = Array.isArray(payload.results)
+        && payload.results.length === payload.recording.length
+        && payload.recording.every(function (entry) { return entry && isValidAction(entry.action); })
+        && payload.results.every(function (result) {
+          return result && result.buggy && result.fixed
+            && Array.isArray(result.buggy.items) && Array.isArray(result.fixed.items)
+            && Number.isInteger(result.expected) && Number.isInteger(result.buggyTotal) && Number.isInteger(result.fixedTotal);
+        });
+      if (!replayable) return;
+      app.recording = payload.recording.map(function (entry, i) {
+        return {
+          id: newId(i),
+          action: clone(entry.action),
+          target: shortAction(entry.action),
+          expectedSubtotal: Number.isInteger(entry.expectedSubtotal) ? entry.expectedSubtotal : 0,
+          displayedTotal: Number.isInteger(entry.displayedTotal) ? entry.displayedTotal : 0
+        };
+      });
+      app.results = payload.results;
+      app.divergence = Number.isInteger(payload.divergence) ? Math.max(-1, Math.min(app.recording.length - 1, payload.divergence)) : -1;
+      app.selected = Number.isInteger(payload.selected) ? Math.max(0, Math.min(app.recording.length - 1, payload.selected)) : (app.divergence >= 0 ? app.divergence : app.recording.length - 1);
+      app.undoStack = Array.isArray(payload.undoStack) ? payload.undoStack.slice(-8) : [];
+    } catch (error) {
+      try { localStorage.removeItem(STORE_KEY); } catch (ignored) {}
+    }
+  }
+
+  /* ---------- Wiring ---------- */
+
+  async function boot() {
+    window.addEventListener('message', onFrameMessage);
+    el.frameBuggy.srcdoc = makeStorefrontDoc('buggy');
+    el.frameFixed.srcdoc = makeStorefrontDoc('fixed');
+    loadState();
+    renderAll(false);
+    try {
+      await waitForFrames();
+      if (app.mode === 'idle' && app.results.length === app.recording.length && app.recording.length > 0) {
+        await syncFramesToSelected();
+      }
+    } catch (error) {
+      app.fault = error.message;
+    }
+    renderAll(true);
+  }
+
+  el.recordBtn.addEventListener('click', startRecording);
+  el.replayBtn.addEventListener('click', function () { runReplay(true); });
+  el.startBtn.addEventListener('click', function () { selectEvent(0, true); });
+  el.prevBtn.addEventListener('click', function () { selectEvent(app.selected - 1, true); });
+  el.nextBtn.addEventListener('click', function () { selectEvent(app.selected + 1, true); });
+  el.endBtn.addEventListener('click', function () { selectEvent(app.recording.length - 1, true); });
+  el.undoBtn.addEventListener('click', undoCut);
+
+  el.showBuggyBtn.addEventListener('click', function () { app.mobileView = 'buggy'; renderFramesChrome(); });
+  el.showFixedBtn.addEventListener('click', function () { app.mobileView = 'fixed'; renderFramesChrome(); });
+
+  el.importBtn.addEventListener('click', function () { if (app.mode === 'idle') el.importInput.click(); });
+  el.importInput.addEventListener('change', async function () {
+    const file = el.importInput.files && el.importInput.files[0];
+    await importFile(file);
+    el.importInput.value = '';
+  });
+  el.exportSpecBtn.addEventListener('click', function () {
+    if (!exportReady()) return;
+    download('cutline-recording.spec.js', buildPlaywrightSpec(), 'text/javascript;charset=utf-8');
+  });
+  el.exportReportBtn.addEventListener('click', function () {
+    if (!exportReady()) return;
+    download('cutline-report.md', buildReport(), 'text/markdown;charset=utf-8');
+  });
+
+  boot();
+})();
+</script>
+</body>
+</html>

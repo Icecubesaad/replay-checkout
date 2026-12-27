@@ -1,0 +1,9 @@
+{
+  // AWS Amplify Gen 3, static browser workbench only (no backend, auth, database or paid add-ons).
+  "name": "replay-checkout",
+  "deploy": {
+    "install": "true",
+    "build": "npm run build",
+    "output_directory": "public"
+  }
+}

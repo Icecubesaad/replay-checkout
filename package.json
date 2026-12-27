@@ -1,0 +1,18 @@
+{
+  "name": "cutline-checkout-replay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Record a sample checkout sequence, find the first price-invariant failure across two builds, prune it, and export a Playwright test.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.cjs",
+    "serve": "python3 -m http.server 4173",
+    "test": "playwright test",
+    "test:e2e": "playwright test tests/acceptance.spec.js",
+    "test:recording": "playwright test tests/recording.spec.js",
+    "test:headed": "playwright test --headed"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0"
+  }
+}

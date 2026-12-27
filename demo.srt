@@ -1,0 +1,31 @@
+1
+00:00:00,016 --> 00:00:08,419
+I built Replay for the A W S Amplify Your Ideas Competition. It turns a checkout bug into a regression test.
+
+2
+00:00:09,000 --> 00:00:16,163
+Start recording. Put a journal and a pen in the cart. Apply a ten percent discount.
+
+3
+00:00:16,891 --> 00:00:24,569
+Now add a second pen. The old checkout keeps the original discount, even though the subtotal changed.
+
+4
+00:00:25,156 --> 00:00:32,289
+Stop recording. Replay repeats the same actions on both builds and identifies the first mismatch.
+
+5
+00:00:32,875 --> 00:00:43,433
+At step four the customer pays twenty nine dollars and forty eight cents. The correct price is twenty eight eighty. That's sixty eight cents too much.
+
+6
+00:00:44,031 --> 00:00:51,229
+Which click matters? Remove the last action. Replay warns that the edit will lose the bug.
+
+7
+00:00:51,828 --> 00:00:58,491
+With that step gone, both checkouts agree. Undo the edit and the failure returns.
+
+8
+00:00:59,906 --> 00:01:08,514
+Export the test and the report. A developer can now reproduce the failure and verify the fix without clicking through checkout again.
